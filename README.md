@@ -43,8 +43,26 @@ myGui.Show()
 | `DarkModeModular.ahk` | v2.1-alpha.30 | **Main. Use this.** The polished, gated build. |
 | `DarkModeModular_Alpha.ahk` | v2.1-alpha.30 | Experimental. New features land here first and are promoted to the main file once the test gates pass. Same API, may carry unfinished work. |
 | `DarkModeModular_Classic.ahk` | v2.1-alpha.17 to .28 | Frozen older generation for interpreters before alpha.30 (hand-rolled struct offsets, smaller control coverage). |
+| `DarkModeModular_Win32.ahk` | v2.1-alpha.37 and [win32.ahk](https://github.com/AutoHotkey/win32.ahk) | Experimental. The main build with its Win32 calls moved onto the official win32.ahk projection. Same API. See [the Win32 projection build](#the-win32-projection-build). |
 
 Never include two of these in one script. They declare the same classes.
+
+## The Win32 projection build
+
+`DarkModeModular_Win32.ahk` is the main build rewritten on [AutoHotkey/win32.ahk](https://github.com/AutoHotkey/win32.ahk), the official Win32 projection (still a preview). 611 of its 666 `DllCall` sites go through the projection instead of string-typed `DllCall`. Arguments are type-checked, string lengths and `cbSize` are filled in, and failed HRESULTs throw `OSError`. It draws the same pixels as the main build in all five presets.
+
+Setup:
+
+1. AutoHotkey v2.1-alpha.37, the projection's minimum.
+2. The projection's `output` branch in a `Win32` folder beside the library (or in a folder listed in `AhkLibPath`):
+
+   ```bash
+   git clone --branch output --depth 1 https://github.com/AutoHotkey/win32.ahk Win32
+   ```
+
+3. `#Include DarkModeModular_Win32.ahk` instead of the main file. Run the file directly to open its built-in showcase.
+
+The cost is startup: loading the projection adds about 200 ms (52 to 254 ms in testing), and a full repaint is about 4% slower. A few calls stay raw `DllCall` where the preview can't express them yet (GDI+, `DrawText`, the uxtheme ordinals). The file header lists each one and why.
 
 ## What the main build does
 
