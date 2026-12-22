@@ -74,6 +74,23 @@ The cost is startup: loading the projection adds about 200 ms (52 to 254 ms in t
 
 Public API: `DarkGui`, `DarkTheme`, `DarkTitleBar`, `DarkMenu`, `DarkMenuBar`, `DarkScrollbar`, `DarkToolTip`, `DarkDialogs`.
 
+## New in the experimental build
+
+`DarkModeModular_Alpha.ahk` adds the controls `Gui.Add` has no name for, and two system dialogs. They move to the main build once they have been through the test gates.
+
+| Call | What you get |
+|---|---|
+| `AddIPAddress(options, "192.168.1.10")` | IP address field. Read and write it through `.Address`. |
+| `AddToolbar(options)` | Native toolbar. `AddItem(text, callback, icon, "IconOnly Check Checked Disabled")` returns the button's id; `AddSep()`, `SetItemEnabled(id, on)`, `SetItemChecked(id, on)` and `IsItemChecked(id)` do the rest. |
+| `AddReBar(options)` | Draggable bands that host other controls. `AddBand(ctrl, caption, width, "Break NoGrip Fixed")`; `.BarHeight` is the height in pixels. |
+| `AddRichEdit(options, text)` | Rich Edit. A palette swap recolours the default text and leaves text you coloured yourself alone. |
+| `DarkDialogs.ChooseColor(initial, owner)` | Colour picker. Returns `0xRRGGBB`, or `""` when cancelled. |
+| `DarkDialogs.ChooseFont(options, name, owner)` | Font picker. Returns `.Options` and `.Name`, ready for `SetFont`, or `""` when cancelled. |
+
+The same handlers style these controls when an existing window already has them, so `DarkGui.Attach()` and `DarkGui.Global()` cover them too.
+
+This build also fixes dark `MsgBox` and `InputBox` on stock v2.1 alphas. There, the main build throws an error on any `MsgBox` or `InputBox` call after `DarkDialogs.Install()` or `DarkGui.Global()`.
+
 ## Showcase
 
 The library has no auto-execute section. Run `Showcase.ahk` for a window that exercises every supported control, the button variants, the palette presets (View menu) and the dark dialogs.
@@ -223,6 +240,22 @@ ip := app.Add("Custom", "ClassSysIPAddress32 x16 y44 w220 h26")
 ```
 
 ![Custom control handler](screenshots/Example_09_CustomControl.png)
+
+### 10 · More controls (experimental build)
+
+`examples/10_MoreControls.ahk`. A toolbar and a search box hosted in a rebar, a Rich Edit, an IP address field, and the dark colour and font dialogs. It includes `DarkModeModular_Alpha.ahk`, not the main file.
+
+```autohotkey
+tools := app.AddToolbar("x0 y0 w330")
+tools.AddItem("Font", PickFont, "shell32.dll,38")
+wrapId := tools.AddItem("Wrap", ToggleWrap, , "Check Checked")
+
+bar := app.AddReBar("x0 y0 w560")
+bar.AddBand(tools)
+bar.AddBand(search, "Find", 200)
+
+colour := DarkDialogs.ChooseColor(DarkTheme.Colors["Accent"], app)
+```
 
 ## Built with this system
 
