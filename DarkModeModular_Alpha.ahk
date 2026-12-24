@@ -7,16 +7,15 @@ first. Promotion to the main build: point Tests/DarkMode_Lib.ahk at this file,
 get Tests/DarkMode_Registry_Test.ahk, DarkModeFable_Merge_Test.ahk and
 DarkMode_Leak_Test.ahk to ALL PASS headless plus a clean /validate, then copy
 this file over DarkModeModular.ahk and restore that file's header. Queue and
-log: Lib/DarkModeModular_Alpha.roadmap.md. At the swap the two files were
-identical below the header. Never include this file together with
+log: Lib/DarkModeModular_Alpha.roadmap.md. As of 2026-12-24 the two
+files are identical below the header again. Never include this file together with
 DarkModeModular.ahk or DarkModeModular_Classic.ahk (same class names).
 
 Typed-Struct foundation, plus:
 
   Coverage    — DateTime, Hotkey, Tab/Tab2/Tab3, TreeView checkboxes, dark
-                tooltips (DarkToolTip), dark Edit caret, generalized scrollbars.
-                Not in the main build yet: IP address, toolbar, rebar, Rich
-                Edit, and the colour and font dialogs.
+                tooltips (DarkToolTip), dark Edit caret, generalized scrollbars,
+                IP address, toolbar, rebar, Rich Edit, colour and font dialogs.
   Correctness — WM_SETTEXT keeps Button/GroupBox captions in sync; native
                 AddButton/AddEdit/... shorthands route through dark styling;
                 menu-bar tooltips actually display; MIM_BACKGROUND uses the
@@ -42,8 +41,8 @@ Typed-Struct foundation, plus:
                 OnThemeChanged callbacks; palette swaps re-sync DWM title-bar
                 colors and Gui.BackColor per window; DarkTheme.FollowSystem()
                 tracks the OS light/dark setting; per-monitor DPI scaling via
-                GetDpiForWindow plus WM_DPICHANGED handling with a
-                DarkGui.OnDpiChanged() hook.
+                GetDpiForWindow; AHK rescales the controls on WM_DPICHANGED,
+                then DarkGui.OnDpiChanged() callbacks run.
 
 Usage — whole script, one line (every Gui() after it is dark, controls included):
   #Include DarkModeModular_Alpha.ahk
@@ -63,8 +62,8 @@ Public API: DarkGui, DarkTheme, DarkTitleBar, DarkMenu, DarkMenuBar,
 DarkScrollbar, DarkToolTip (Apply/ApplyAll/AutoApply, plus the cursor-anchored
 Show/Hide helper), DarkDialogs (opt-in dark MsgBox/InputBox via
 DarkDialogs.Install(), plus DarkDialogs.ChooseColor / ChooseFont, which need no
-Install). All controls added via DarkGui.Add() are
-automatically dark-styled; "+Accent" on buttons for the accent color.
+Install). All controls added via DarkGui.Add() are automatically dark-styled;
+"+Accent" on buttons for the accent color.
 Button variants ride instance methods: AddIconButton / AddSplitButton /
 AddCommandLink / AddToggleButton / AddFlatButton. So do the controls Gui.Add
 has no type name for: AddIPAddress / AddToolbar / AddReBar / AddRichEdit.
@@ -8143,23 +8142,20 @@ class DarkWindowProc {
                     return reply
 
             case WM_DPICHANGED:
-                ; Per-monitor DPI move: honor the OS-suggested rect (required for
-                ; a clean transition), repaint, and hand control repositioning to
-                ; the app via DarkGui.OnDpiChanged. Only fires when the process
-                ; is per-monitor DPI aware; otherwise this case is dormant.
-                static SWP_NOZORDER := 0x4, SWP_NOACTIVATE := 0x10
+                ; Per-monitor DPI move. AHK moves the window to the OS-suggested
+                ; rect and rescales the controls, fonts and ListView columns
+                ; itself (Gui option DPIResize), so it goes first; answering the
+                ; message here instead left every control at its old size. The
+                ; app's DarkGui.OnDpiChanged callback then sees the new layout.
                 static RDW_FLAGS := 0x1 | 0x4 | 0x80 | 0x100  ; INVALIDATE | ERASE | ALLCHILDREN | UPDATENOW
                 rcNew := DM_RECT.At(lParam)
-                DllCall("SetWindowPos", "Ptr", targetHwnd, "Ptr", 0,
-                    "Int", rcNew.left, "Int", rcNew.top,
-                    "Int", rcNew.right - rcNew.left, "Int", rcNew.bottom - rcNew.top,
-                    "UInt", SWP_NOZORDER | SWP_NOACTIVATE, "Void")
+                result := Subclass.Forward(hwnd, msg, wParam, lParam)
                 if DarkGui.DpiChangedCallbacks.Has(targetHwnd) {
                     cb := DarkGui.DpiChangedCallbacks[targetHwnd]
                     cb(targetHwnd, wParam & 0xFFFF, rcNew)
                 }
                 DllCall("RedrawWindow", "Ptr", targetHwnd, "Ptr", 0, "Ptr", 0, "UInt", RDW_FLAGS, "Void")
-                return 0
+                return result
         }
 
         return Subclass.Forward(hwnd, msg, wParam, lParam)
@@ -8250,25 +8246,24 @@ class DarkMenuBar {
         this.layout["popupOffsetX"] := options.Get("popupOffsetX", 0)
         this.layout["popupOffsetY"] := options.Get("popupOffsetY", 0)
 
+        ; Colours not passed in follow the palette (see OnPaletteChanged). The
+        ; strips default to the window Background; pass menuBarBg / toolbarBg
+        ; for a distinct strip.
+        static PALETTE_KEYS := Map("menuBarBg", "Background", "menuBarText", "Font",
+            "menuBarHover", "ControlsActive", "menuBarActive", "Accent", "popupBg", "Header",
+            "toolbarBg", "Background", "toolbarBorder", "Border")
         this.colors := Map()
-        ; Strip fills default to the window Background: the Header default was
-        ; never rendered before the Text `Background<X>` option became real
-        ; (DarkWindowProc used to force Background on every Static), so the
-        ; look people actually saw is the window colour. Pass menuBarBg /
-        ; toolbarBg for a distinct strip.
-        this.colors["menuBarBg"] := options.Get("menuBarBg", DarkTheme.Colors["Background"])
-        this.colors["menuBarText"] := options.Get("menuBarText", DarkTheme.Colors["Font"])
-        this.colors["menuBarHover"] := options.Get("menuBarHover", DarkTheme.Colors["ControlsActive"])
-        this.colors["menuBarActive"] := options.Get("menuBarActive", DarkTheme.Colors["Accent"])
-        this.colors["popupBg"] := options.Get("popupBg", DarkTheme.Colors["Header"])
-        this.colors["toolbarBg"] := options.Get("toolbarBg", DarkTheme.Colors["Background"])
-        this.colors["toolbarBorder"] := options.Get("toolbarBorder", DarkTheme.Colors["Border"])
+        this._paletteKeys := Map()
+        for name, key in PALETTE_KEYS {
+            if !options.Has(name)
+                this._paletteKeys[name] := key
+            this.colors[name] := options.Get(name, DarkTheme.Colors[key])
+        }
 
         ; Popup background brush is owned by this menu bar, not by DarkTheme's
-        ; value cache — see ApplyDarkThemeToPopup for why. Track whether popupBg
-        ; was caller-supplied so palette swaps only retint the defaulted case.
+        ; value cache — see ApplyDarkThemeToPopup for why.
         this._popupBrush := 0
-        this._popupBgDefault := !options.Has("popupBg")
+        this._toolbarLines := []
         this._destroyed := false
 
         this.totalHeight := this.layout["showToolbar"] ?
@@ -8284,6 +8279,8 @@ class DarkMenuBar {
 
         this._onMouseMove := this.OnMouseMove.Bind(this)
         OnMessage(0x200, this._onMouseMove)
+        this._onMouseLeave := this.OnMouseLeave.Bind(this)
+        OnMessage(0x02A3, this._onMouseLeave)
         this._lastHoveredBtn := ""
 
         ; Keyboard path: Alt+mnemonic arrives as WM_SYSCHAR, F10 as
@@ -8318,7 +8315,7 @@ class DarkMenuBar {
     }
 
     CreateMenuBar() {
-        this.menuBar := this.gui.AddText("x0 y0 w800 h" . this.layout["menuBarHeight"] . " Background" . Format("{:06X}", this.colors["menuBarBg"]))
+        this.menuBar := this.gui.AddText("x0 y0 w800 h" . this.layout["menuBarHeight"] . this._Colors("menuBarBg"))
         ; Ride the strip's WM_NCDESTROY so the popups, brush and process-wide
         ; OnMessage hooks go with the window. Before this the only trigger was
         ; the 0x200 monitor's self-heal — i.e. the next mouse move anywhere in
@@ -8362,7 +8359,7 @@ class DarkMenuBar {
         ; placeholder width, set the font, then size to the *measured* text so
         ; the label fits any font size / non-ASCII name — the old StrLen*7 guess
         ; clipped wide glyphs and over-padded narrow ones.
-        menuLabel := this.gui.AddText("x" . this.menuBarStartX . " y0 w10 h" . this.layout["menuBarHeight"] . " +0x200 Center BackgroundTrans c" . Format("{:06X}", this.colors["menuBarText"]), menuName)
+        menuLabel := this.gui.AddText("x" . this.menuBarStartX . " y0 w10 h" . this.layout["menuBarHeight"] . " +0x200 Center" . this._Colors("menuBarBg", "menuBarText"), menuName)
         menuLabel.SetFont("s" . this.layout["menuFontSize"], "Segoe UI")
         itemWidth := this._MeasureLabelWidth(menuLabel, menuName) + this.layout["menuItemPadding"]
         menuLabel.Move(, , itemWidth)
@@ -8386,11 +8383,9 @@ class DarkMenuBar {
         this.menuItems.Push(menuItemData)
         this.popupMenus[menuName] := hPopup
 
-        ; Register both statics as child handlers so WM_CTLCOLORSTATIC returns
-        ; HOLLOW_BRUSH (preserves BackgroundTrans and the Font colour on the bar).
-        menuItemData["labelHwnd"] := menuLabel.Hwnd
+        ; The label paints the fill and the text; the hit area on top of it
+        ; must paint nothing, so it answers WM_CTLCOLORSTATIC with HOLLOW_BRUSH.
         menuItemData["hitHwnd"] := hitArea.Hwnd
-        DarkWindowProc.RegisterChild(menuLabel.Hwnd, DarkMenuBar.LabelColors)
         DarkWindowProc.RegisterChild(hitArea.Hwnd, DarkMenuBar.LabelColors)
 
         this.menuBarStartX += itemWidth + 4
@@ -8401,8 +8396,9 @@ class DarkMenuBar {
     CreateToolbar() {
         toolbarY := this.layout["menuBarHeight"]
 
-        this.toolbar := this.gui.AddText("x0 y" . toolbarY . " w800 h" . this.layout["toolbarHeight"] . " Background" . Format("{:06X}", this.colors["toolbarBg"]))
-        this.toolbarBorder := this.gui.AddText("x0 y" . (toolbarY + this.layout["toolbarHeight"]) . " w800 h1 Background" . Format("{:06X}", this.colors["toolbarBorder"]))
+        this.toolbar := this.gui.AddText("x0 y" . toolbarY . " w800 h" . this.layout["toolbarHeight"] . this._Colors("toolbarBg"))
+        this.toolbarBorder := this.gui.AddText("x0 y" . (toolbarY + this.layout["toolbarHeight"]) . " w800 h1" . this._Colors("toolbarBorder"))
+        this._toolbarLines.Push(this.toolbarBorder)
 
         this.toolbarStartX := 6
         this.toolbarY := toolbarY + Integer((this.layout["toolbarHeight"] - this.layout["toolbarIconSize"]) / 2)
@@ -8420,18 +8416,15 @@ class DarkMenuBar {
         btnY := this.toolbarY
         btnSize := this.layout["toolbarIconSize"]
 
-        btnBg := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " BackgroundTrans")
-        btnIcon := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " Center BackgroundTrans c" . Format("{:06X}", this.colors["menuBarText"]), icon)
-        btnIcon.SetFont("s10")
-
-        btnHit := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " BackgroundTrans")
-        btnHit.OnEvent("Click", (*) => (callback(), 0))
-        tipBuf := this._AddToolTip(btnHit, tooltip)
+        ; One control paints the fill and the glyph and takes the click. Three
+        ; stacked ones hid the glyph: the top one erased it on every paint.
+        btn := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " +0x200 Center" . this._Colors("toolbarBg", "menuBarText"), icon)
+        btn.SetFont("s10")
+        btn.OnEvent("Click", (*) => (callback(), 0))
+        tipBuf := this._AddToolTip(btn, tooltip)
 
         btnData := Map()
-        btnData["bg"] := btnBg
-        btnData["icon"] := btnIcon
-        btnData["hit"] := btnHit
+        btnData["hit"] := btn
         btnData["x"] := btnX
         btnData["y"] := btnY
         btnData["tooltip"] := tooltip
@@ -8447,7 +8440,7 @@ class DarkMenuBar {
         btnY := this.toolbarY
         btnSize := this.layout["toolbarIconSize"]
 
-        this.gui.AddText("x" . btnX . " y" . (btnY + 1) . " w" . this.layout["toolbarSeparatorWidth"] . " h" . (btnSize - 2) . " Background" . Format("{:06X}", this.colors["toolbarBorder"]))
+        this._toolbarLines.Push(this.gui.AddText("x" . btnX . " y" . (btnY + 1) . " w" . this.layout["toolbarSeparatorWidth"] . " h" . (btnSize - 2) . this._Colors("toolbarBorder")))
         this.toolbarStartX += 6
     }
 
@@ -8466,6 +8459,12 @@ class DarkMenuBar {
         popupX := 0
         popupY := 0
         cur := ""
+        labelRef := "", lblHwnd := 0
+        ResetLabel() {
+            if DllCall("IsWindow", "Ptr", lblHwnd)
+                labelRef.SetBackColor(this.colors["menuBarBg"])
+            this.hoveredMenu := ""
+        }
 
         for item in this.menuItems {
             if item["popup"] = hPopup {
@@ -8476,7 +8475,7 @@ class DarkMenuBar {
                 popupX := ctrlRect.left   ; Left
                 popupY := ctrlRect.bottom  ; Bottom
 
-                item["label"].Opt("Background" . Format("{:06X}", this.colors["menuBarActive"]))
+                item["label"].SetBackColor(this.colors["menuBarActive"])
                 labelRef := item["label"]
                 lblHwnd := labelRef.Hwnd
                 ; Reset hoveredMenu too — with only the label reset, a pointer
@@ -8486,8 +8485,7 @@ class DarkMenuBar {
                 ; modal loop, so this closure is already overdue when the menu
                 ; closes and the chosen command runs FIRST — a command that
                 ; destroys the window would leave .Opt touching a dead control.
-                SetTimer(() => (DllCall("IsWindow", "Ptr", lblHwnd) ? labelRef.Opt("BackgroundTrans") : 0,
-                    this.hoveredMenu := "", 0), -200)
+                SetTimer(ResetLabel, -200)
                 break
             }
         }
@@ -8577,9 +8575,31 @@ class DarkMenuBar {
         if pt.y & 0x8000
             pt.y -= 0x10000
         DllCall("ClientToScreen", "Ptr", hwnd, "Ptr", pt.Ptr, "Void")
-        sx := pt.x
-        sy := pt.y
+        this._HoverAt(pt.x, pt.y)
+        if this.hoveredMenu = "" && this._lastHoveredBtn = ""
+            return
+        ; Ask for WM_MOUSELEAVE: a pointer that goes straight up to the title
+        ; bar sends no further move, and the highlight would stay on.
+        static TME_LEAVE := 0x2
+        tme := DM_TRACKMOUSEEVENT()
+        tme.cbSize := tme.Size
+        tme.dwFlags := TME_LEAVE
+        tme.hwndTrack := hwnd
+        DllCall("TrackMouseEvent", "Ptr", tme.Ptr, "Void")
+    }
 
+    /** WM_MOUSELEAVE: re-tests the pointer, so moving from one label to the
+     *  next (whose WM_MOUSEMOVE can arrive first) keeps the new highlight. */
+    OnMouseLeave(wParam, lParam, msg, hwnd) {
+        if this.hoveredMenu = "" && this._lastHoveredBtn = ""
+            return
+        pt := DM_POINT()
+        DllCall("GetCursorPos", "Ptr", pt.Ptr, "Void")
+        this._HoverAt(pt.x, pt.y)
+    }
+
+    /** Highlights the menu label or toolbar button at a screen position. */
+    _HoverAt(sx, sy) {
         hoveredItem := ""
         rc := DM_RECT()
         for item in this.menuItems {
@@ -8595,7 +8615,7 @@ class DarkMenuBar {
             if hoveredItem != "" {
                 for item in this.menuItems {
                     if item["name"] = hoveredItem {
-                        item["label"].Opt("Background" . Format("{:06X}", this.colors["menuBarHover"]))
+                        item["label"].SetBackColor(this.colors["menuBarHover"])
                         this.hoveredMenu := hoveredItem
                         break
                     }
@@ -8620,11 +8640,11 @@ class DarkMenuBar {
 
         if hoveredBtn != this._lastHoveredBtn {
             for btn in this.toolbarBtns {
-                btn["bg"].Opt("BackgroundTrans")
+                btn["hit"].SetBackColor(this.colors["toolbarBg"])
             }
 
             if hoveredBtn != "" {
-                hoveredBtn["bg"].Opt("Background" . Format("{:06X}", this.colors["menuBarHover"]))
+                hoveredBtn["hit"].SetBackColor(this.colors["menuBarHover"])
             }
 
             this._lastHoveredBtn := hoveredBtn
@@ -8633,7 +8653,7 @@ class DarkMenuBar {
 
     ClearHover() {
         for item in this.menuItems {
-            item["label"].Opt("BackgroundTrans")
+            item["label"].SetBackColor(this.colors["menuBarBg"])
         }
         this.hoveredMenu := ""
     }
@@ -8682,14 +8702,29 @@ class DarkMenuBar {
     }
 
     /**
-     * Palette-change hook. Rebuilds the popup brush and re-points every live
+     * Palette-change hook. Recolours the strips, labels and buttons, except
+     * the colours passed to the constructor. Rebuilds the popup brush and re-points every live
      * popup at the new handle before releasing the old one — menus hold the
      * handle by value, so the order matters.
      * @param {Map} colors - The live DarkTheme.Colors map
      */
     OnPaletteChanged(colors) {
-        if this._popupBgDefault
-            this.colors["popupBg"] := colors["Header"]
+        for name, key in this._paletteKeys
+            this.colors[name] := colors[key]
+        this.menuBar.SetBackColor(this.colors["menuBarBg"])
+        for item in this.menuItems {
+            item["label"].SetTextColor(this.colors["menuBarText"])
+            item["label"].SetBackColor(this.colors["menuBarBg"])
+        }
+        if this.layout["showToolbar"]
+            this.toolbar.SetBackColor(this.colors["toolbarBg"])
+        for line in this._toolbarLines
+            line.SetBackColor(this.colors["toolbarBorder"])
+        for btn in this.toolbarBtns {
+            btn["hit"].SetTextColor(this.colors["menuBarText"])
+            btn["hit"].SetBackColor(this.colors["toolbarBg"])
+        }
+        this.hoveredMenu := "", this._lastHoveredBtn := ""
         old := this._popupBrush
         this._popupBrush := 0
         for item in this.menuItems
@@ -8765,6 +8800,7 @@ class DarkMenuBar {
             return
         this._destroyed := true
         OnMessage(0x200, this._onMouseMove, 0)
+        OnMessage(0x02A3, this._onMouseLeave, 0)
         OnMessage(0x0106, this._onSysChar, 0)
         OnMessage(0x0104, this._onSysKeyDown, 0)
         DarkTheme.OffThemeChanged(this._onPaletteChanged)
@@ -8778,8 +8814,6 @@ class DarkMenuBar {
         for item in this.menuItems {
             if item.Has("popup")
                 DllCall("DestroyMenu", "Ptr", item["popup"], "Void")
-            if item.Has("labelHwnd")
-                DarkWindowProc.UnregisterChild(item["labelHwnd"])
             if item.Has("hitHwnd")
                 DarkWindowProc.UnregisterChild(item["hitHwnd"])
         }
@@ -8794,8 +8828,12 @@ class DarkMenuBar {
         }
     }
 
-    /** Child handler for the menu-bar label statics: Font text over a hollow
-     *  brush so the BackgroundTrans strip shows through. */
+    /** Creation options for a strip, label or button: its fill and text colour. */
+    _Colors(back, text := "") => " Background" Format("{:06X}", this.colors[back])
+        . (text = "" ? "" : " c" Format("{:06X}", this.colors[text]))
+
+    /** Child handler for the hit areas over the menu labels: a hollow brush,
+     *  so the label underneath stays visible. */
     class LabelColors {
         static OnCtlColor(hwndCtl, hdc, msg) {
             static TRANSPARENT := 1, HOLLOW_BRUSH := 5
@@ -8935,9 +8973,10 @@ class DarkGui extends Gui {
     }
 
     /**
-     * Registers a per-monitor DPI-change callback for this window. The window
-     * is already moved to the OS-suggested rect before the callback runs; use
-     * it to re-Scale and reposition controls (`DarkTheme.Scale(px, hwnd)`).
+     * Registers a per-monitor DPI-change callback for this window. AHK has
+     * already moved the window and rescaled its controls and fonts by then; use
+     * the callback for anything you size yourself (`DarkTheme.Scale(px, hwnd)`).
+     * To lay the window out alone, create the Gui with `-DPIResize`.
      * Fires only in per-monitor-DPI-aware processes.
      * @param {Func} callback - `callback(hwnd, newDpi, suggestedRect)`
      */

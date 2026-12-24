@@ -40,16 +40,25 @@ myGui.Show()
 
 | File | Requires | Role |
 |---|---|---|
-| `DarkModeModular.ahk` | v2.1-alpha.30 | **Main. Use this.** The polished, gated build. |
-| `DarkModeModular_Alpha.ahk` | v2.1-alpha.30 | Experimental. New features land here first and are promoted to the main file once the test gates pass. Same API, may carry unfinished work. |
+| `DarkModeModular.ahk` | v2.1-alpha.30 or later, checked on alpha.41 | **Main. Use this.** The polished, gated build. |
+| `DarkModeModular_Alpha.ahk` | v2.1-alpha.30 or later | Experimental. New features land here first and are promoted to the main file once the test gates pass. Same as the main file right now. |
 | `DarkModeModular_Classic.ahk` | v2.1-alpha.17 to .28 | Frozen older generation for interpreters before alpha.30 (hand-rolled struct offsets, smaller control coverage). |
-| `DarkModeModular_Win32.ahk` | v2.1-alpha.37 and [win32.ahk](https://github.com/AutoHotkey/win32.ahk) | Experimental. The main build with its Win32 calls moved onto the official win32.ahk projection. Same API. See [the Win32 projection build](#the-win32-projection-build). |
+| `DarkModeModular_Win32.ahk` | v2.1-alpha.37 and [win32.ahk](https://github.com/AutoHotkey/win32.ahk) | Experimental. The main build with its Win32 calls moved onto the official win32.ahk projection. Same API, without the [newest controls](#controls-guiadd-has-no-name-for). See [the Win32 projection build](#the-win32-projection-build). |
 
 Never include two of these in one script. They declare the same classes.
 
+On alpha.41 you can also import the main file as a module, which keeps its class names out of your script:
+
+```autohotkey
+#Requires AutoHotkey v2.1-alpha.41
+#Import "DarkModeModular.ahk" {DarkGui}
+
+DarkGui.Global()
+```
+
 ## The Win32 projection build
 
-`DarkModeModular_Win32.ahk` is the main build rewritten on [AutoHotkey/win32.ahk](https://github.com/AutoHotkey/win32.ahk), the official Win32 projection (still a preview). 613 of its 668 `DllCall` sites go through the projection instead of string-typed `DllCall`. Arguments are type-checked, string lengths and `cbSize` are filled in, and failed HRESULTs throw `OSError`. It draws the same pixels as the main build in all five presets.
+`DarkModeModular_Win32.ahk` is the main build of 2026-10-19, with later fixes, rewritten on [AutoHotkey/win32.ahk](https://github.com/AutoHotkey/win32.ahk), the official Win32 projection (still a preview). 613 of its 668 `DllCall` sites go through the projection instead of string-typed `DllCall`. Arguments are type-checked, string lengths and `cbSize` are filled in, and failed HRESULTs throw `OSError`. It draws the same pixels as the main build in all five presets.
 
 Setup:
 
@@ -66,17 +75,17 @@ The cost is startup: loading the projection adds about 200 ms (52 to 254 ms in t
 
 ## What the main build does
 
-- **Coverage.** Button (icon, split, command-link, toggle and flat variants), Edit (dark caret, cue banners), ComboBox and DDL, ListBox, ListView (custom-draw rows, groups, header, checkboxes), TreeView (checkboxes), Tab/Tab2/Tab3, GroupBox, CheckBox and Radio, Slider, Progress (states and marquee), UpDown, DateTime, MonthCal, Hotkey, Link, StatusBar, menu bar and popup menus, tooltips, scrollbars, and opt-in dark MsgBox/InputBox via `DarkDialogs.Install()`.
+- **Coverage.** Button (icon, split, command-link, toggle and flat variants), Edit (dark caret, cue banners), ComboBox and DDL, ListBox, ListView (custom-draw rows, groups, header, checkboxes), TreeView (checkboxes), Tab/Tab2/Tab3, GroupBox, CheckBox and Radio, Slider, Progress (states and marquee), UpDown, DateTime, MonthCal, Hotkey, Link, StatusBar, menu bar and popup menus, tooltips, scrollbars, IP address, toolbar, rebar, Rich Edit, colour and font dialogs, and opt-in dark MsgBox/InputBox via `DarkDialogs.Install()`.
 - **Architecture.** One handler registry (`DarkGui.Handlers`). `DarkGui.Register(type, handler)` plugs user control classes in without editing `Add()`. Subclassing goes through comctl32 `SetWindowSubclass` and reclaims thunks and owner state on `WM_NCDESTROY`; parent-side messages (`WM_CTLCOLOR*`, `WM_NOTIFY`, `WM_DRAWITEM`) dispatch through an hwnd-keyed child registry.
 - **Options.** `+Accent`, `+Flat`, `+Toggle[=on]`, `+Icon=<spec> [+Align=..]` on buttons; `c<X>` / `Background<X>` accept a hex value, an AHK colour name or a `DarkTheme.Colors` key that follows palette swaps.
-- **Theming.** `DarkTheme.SetPalette()` with presets (Default, OLED, Slate, Blue, Light) and `OnThemeChanged` callbacks. Palette swaps re-sync DWM title-bar colors and `Gui.BackColor` per window. `DarkTheme.FollowSystem()` tracks the OS light/dark setting. Per-monitor DPI via `GetDpiForWindow` and `WM_DPICHANGED` with a `DarkGui.OnDpiChanged()` hook. High-contrast mode stands the theme down automatically.
+- **Theming.** `DarkTheme.SetPalette()` with presets (Default, OLED, Slate, Blue, Light) and `OnThemeChanged` callbacks. Palette swaps re-sync DWM title-bar colors and `Gui.BackColor` per window. `DarkTheme.FollowSystem()` tracks the OS light/dark setting. Windows rescale when they move to a monitor with other scaling, with a `DarkGui.OnDpiChanged()` hook. High-contrast mode stands the theme down automatically.
 - **Typed-Struct foundation.** Win32 structs are declared with the alpha.30 `Struct` keyword and class-ref properties (`IntPtr`, `Int32`, `UInt32`, ...); no hand-rolled offset math.
 
 Public API: `DarkGui`, `DarkTheme`, `DarkTitleBar`, `DarkMenu`, `DarkMenuBar`, `DarkScrollbar`, `DarkToolTip`, `DarkDialogs`.
 
-## New in the experimental build
+## Controls Gui.Add has no name for
 
-`DarkModeModular_Alpha.ahk` adds the controls `Gui.Add` has no name for, and two system dialogs. They move to the main build once they have been through the test gates.
+These have their own methods on `DarkGui`. The two system dialogs work without `DarkDialogs.Install()`.
 
 | Call | What you get |
 |---|---|
@@ -239,9 +248,9 @@ ip := app.Add("Custom", "ClassSysIPAddress32 x16 y44 w220 h26")
 
 ![Custom control handler](screenshots/Example_09_CustomControl.png)
 
-### 10 · More controls (experimental build)
+### 10 · More controls
 
-`examples/10_MoreControls.ahk`. A toolbar and a search box hosted in a rebar, a Rich Edit, an IP address field, and the dark colour and font dialogs. It includes `DarkModeModular_Alpha.ahk`, not the main file.
+`examples/10_MoreControls.ahk`. A toolbar and a search box hosted in a rebar, a Rich Edit, an IP address field, and the dark colour and font dialogs.
 
 ```autohotkey
 tools := app.AddToolbar("x0 y0 w330")
@@ -264,14 +273,18 @@ AutoHotkey64.exe tests\RunAll.ahk            results window
 AutoHotkey64.exe tests\RunAll.ahk /console   plain text, exit code 1 on a failure
 ```
 
-| Test files | Builds | Covers |
-|---|---|---|
-| `core_*.ahk` | Main, Alpha, Win32 | Every standard control: dark, follows the palette, still works, cleans up. Also `Attach`, `Detach` and `Global`. |
-| `msgbox_*.ahk` | Main, Alpha, Win32 | Dark `MsgBox` and `InputBox`, and the values they return. |
-| `toolbar_ipaddress.ahk`, `rebar_richedit.ahk`, `attach_raw.ahk` | Alpha | The new controls, including ones a script made itself. |
-| `choosecolor.ahk`, `choosefont.ahk` | Alpha | The colour and font dialogs. |
+`tests/main`, `tests/alpha` and `tests/win32` hold one small file per test and build; the checks themselves are in `tests/shared`.
 
-The Win32 tests are skipped when the projection is missing or the interpreter is older than alpha.37. You can also run any test file by itself.
+| Test | Builds | Covers |
+|---|---|---|
+| `Core` | Main, Alpha, Win32 | Every standard control: dark, follows the palette, still works, cleans up. Also `Attach`, `Detach` and `Global`. |
+| `Extras` | Main, Alpha, Win32 | Menu bar, tooltips, scrollbar rail, cue text, palette callbacks, your own handlers, monitor scaling. |
+| `MsgBox` | Main, Alpha, Win32 | Dark `MsgBox` and `InputBox`, and the values they return. |
+| `Toolbar`, `ReBar`, `RawControls` | Main, Alpha | Toolbar, IP address, rebar and Rich Edit, including ones a script made itself. |
+| `ChooseColor`, `ChooseFont` | Main, Alpha | The colour and font dialogs. |
+| `Import`, `Version20` | Main | The library loaded with `#Import`, and from a script written for v2.0. |
+
+The Win32 tests are skipped when the projection is missing, and any test is skipped when the interpreter is older than it needs. You can also run any test file by itself.
 
 ## Built with this system
 

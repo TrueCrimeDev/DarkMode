@@ -8,17 +8,27 @@
 ; Test windows and dialogs open and close by themselves while it runs.
 
 TESTS := [
-    ["core_main.ahk",         "Main",  "Every standard control"],
-    ["core_alpha.ahk",        "Alpha", "Every standard control"],
-    ["core_win32.ahk",        "Win32", "Every standard control"],
-    ["msgbox_main.ahk",       "Main",  "MsgBox and InputBox"],
-    ["msgbox_alpha.ahk",      "Alpha", "MsgBox and InputBox"],
-    ["msgbox_win32.ahk",      "Win32", "MsgBox and InputBox"],
-    ["toolbar_ipaddress.ahk", "Alpha", "Toolbar and IP address"],
-    ["rebar_richedit.ahk",    "Alpha", "ReBar and Rich Edit"],
-    ["attach_raw.ahk",        "Alpha", "Controls made by hand"],
-    ["choosecolor.ahk",       "Alpha", "Colour dialog"],
-    ["choosefont.ahk",        "Alpha", "Font dialog"]
+    ["main\Core.ahk",         "Main",   "Every standard control"],
+    ["alpha\Core.ahk",        "Alpha",  "Every standard control"],
+    ["win32\Core.ahk",        "Win32",  "Every standard control"],
+    ["main\Extras.ahk",       "Main",   "Menu bar, tooltips, scaling"],
+    ["alpha\Extras.ahk",      "Alpha",  "Menu bar, tooltips, scaling"],
+    ["win32\Extras.ahk",      "Win32",  "Menu bar, tooltips, scaling"],
+    ["main\MsgBox.ahk",       "Main",   "MsgBox and InputBox"],
+    ["alpha\MsgBox.ahk",      "Alpha",  "MsgBox and InputBox"],
+    ["win32\MsgBox.ahk",      "Win32",  "MsgBox and InputBox"],
+    ["main\Toolbar.ahk",      "Main",   "Toolbar and IP address"],
+    ["alpha\Toolbar.ahk",     "Alpha",  "Toolbar and IP address"],
+    ["main\ReBar.ahk",        "Main",   "ReBar and Rich Edit"],
+    ["alpha\ReBar.ahk",       "Alpha",  "ReBar and Rich Edit"],
+    ["main\RawControls.ahk",  "Main",   "Controls made by hand"],
+    ["alpha\RawControls.ahk", "Alpha",  "Controls made by hand"],
+    ["main\ChooseColor.ahk",  "Main",   "Colour dialog"],
+    ["alpha\ChooseColor.ahk", "Alpha",  "Colour dialog"],
+    ["main\ChooseFont.ahk",   "Main",   "Font dialog"],
+    ["alpha\ChooseFont.ahk",  "Alpha",  "Font dialog"],
+    ["main\Import.ahk",       "Main",   "Loaded with #Import"],
+    ["main\Version20.ahk",    "Main",   "Script written for v2.0"]
 ]
 
 /** Runs one file in its own process and reads the results it printed. */
@@ -51,7 +61,7 @@ if A_Args.Length && A_Args[1] = "/console" {
     passed := failed := files := skipped := 0
     for t in TESTS {
         r := RunTest(t[1])
-        Print(Format("{:-24} {:-22} {:-6} {:3} ok {:3} failed {:6}s", r.result, t[3], t[2], r.passed, r.failed, r.seconds))
+        Print(Format("{:-24} {:-27} {:-6} {:3} ok {:3} failed {:6}s", r.result, t[3], t[2], r.passed, r.failed, r.seconds))
         if r.result = "FAILED"
             files++, Print(r.text)
         skipped += SubStr(r.result, 1, 7) = "Skipped", passed += r.passed, failed += r.failed
@@ -66,18 +76,18 @@ title := app.Add("Text", "x16 y12 w560 h32")
 app.SetFont("s10")
 note := app.Add("Text", "x16 y46 w560 cFontDim")
 again := app.Add("Button", "+Accent x584 y20 w120 h30", "Run again")
-list := app.Add("ListView", "x16 y78 w688 h280 -Multi", ["Test", "Build", "Passed", "Failed", "Time", "Result"])
+list := app.Add("ListView", "x16 y78 w688 h400 -Multi", ["Test", "Build", "Passed", "Failed", "Time", "Result"])
 for width in [210, 70, 70, 70, 70]
     list.ModifyCol(A_Index, width (A_Index > 2 ? " Integer Right" : ""))
-list.ModifyCol(6, "AutoHdr")  ; the rest of the width
-caption := app.Add("Text", "x16 y370 w688 cFontDim")
-details := app.Add("Edit", "x16 y392 w674 h190 +ReadOnly +Multi +VScroll")
+list.ModifyCol(6, 175)  ; leaves room for a vertical scrollbar
+caption := app.Add("Text", "x16 y490 w688 cFontDim")
+details := app.Add("Edit", "x16 y512 w674 h150 +ReadOnly +Multi +VScroll")
 rail := DarkScrollbar(app, details)
 results := Map()
 list.OnEvent("ItemSelect", (ctrl, row, selected) => selected && ShowDetails(row))
 again.OnEvent("Click", RunEverything)
 app.OnEvent("Close", (*) => ExitApp())
-app.Show("w720 h598")
+app.Show("w720 h678")
 RunEverything()
 
 ShowDetails(row) {

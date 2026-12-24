@@ -1,10 +1,10 @@
 #Requires AutoHotkey v2.1-alpha.30
 #SingleInstance Force
-#Include %A_LineFile%\..\..\DarkModeModular_Alpha.ahk
+#Include %A_LineFile%\..\..\DarkModeModular.ahk
 
 ; The controls Gui.Add has no name for: a toolbar and a search box hosted in a
 ; rebar, a Rich Edit and an IP address field, plus the dark colour and font
-; dialogs. These are new, so this example runs on the experimental build.
+; dialogs.
 
 app := DarkGui("+Resize", "More controls")
 app.SetFont("s10", "Segoe UI")
