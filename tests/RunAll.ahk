@@ -43,7 +43,7 @@ RunTest(file) {
 }
 
 Summary(passed, failed, files, skipped) =>
-    passed " checks passed, " failed " failed" (files ? " (" files " test files FAILED)" : "")
+    passed " checks passed, " failed " failed" (files ? " in " files " test files" : "")
     . (skipped ? ", " skipped " test files skipped" : "") " on AutoHotkey " A_AhkVersion
 
 if A_Args.Length && A_Args[1] = "/console" {
@@ -61,37 +61,49 @@ if A_Args.Length && A_Args[1] = "/console" {
 }
 
 app := DarkGui(, "DarkMode tests")
-app.SetFont("s10", "Segoe UI")
-list := app.Add("ListView", "x12 y12 w700 h290 -Multi", ["Test", "Build", "Passed", "Failed", "Time", "Result"])
+app.SetFont("s16", "Segoe UI")
+title := app.Add("Text", "x16 y12 w560 h32")
+app.SetFont("s10")
+note := app.Add("Text", "x16 y46 w560 cFontDim")
+again := app.Add("Button", "+Accent x584 y20 w120 h30", "Run again")
+list := app.Add("ListView", "x16 y78 w688 h280 -Multi", ["Test", "Build", "Passed", "Failed", "Time", "Result"])
 for width in [210, 70, 70, 70, 70]
     list.ModifyCol(A_Index, width (A_Index > 2 ? " Integer Right" : ""))
 list.ModifyCol(6, "AutoHdr")  ; the rest of the width
-details := app.Add("Edit", "x12 y312 w700 h220 +ReadOnly +Multi +VScroll")
-again := app.Add("Button", "+Accent x592 y542 w120 h30", "Run again")
-status := app.Add("StatusBar")
+caption := app.Add("Text", "x16 y370 w688 cFontDim")
+details := app.Add("Edit", "x16 y392 w674 h190 +ReadOnly +Multi +VScroll")
+rail := DarkScrollbar(app, details)
 results := Map()
 list.OnEvent("ItemSelect", (ctrl, row, selected) => selected && ShowDetails(row))
 again.OnEvent("Click", RunEverything)
 app.OnEvent("Close", (*) => ExitApp())
-app.Show("w724 h610")
+app.Show("w720 h598")
 RunEverything()
 
 ShowDetails(row) {
-    if results.Has(row)
-        details.Value := StrReplace(results[row].text, "`n", "`r`n")
+    if !results.Has(row)
+        return
+    caption.Text := TESTS[row][3] ", " TESTS[row][2] " build (tests\" TESTS[row][1] ")"
+    details.Value := StrReplace(results[row].text, "`n", "`r`n")
+}
+
+Headline(text, failed := false) {
+    title.SetTextColor(failed ? "Error" : "Success")
+    title.Text := text
 }
 
 RunEverything(*) {
     again.Enabled := false
-    results.Clear(), list.Delete(), details.Value := ""
+    results.Clear(), list.Delete(), details.Value := caption.Text := ""
     for t in TESTS
         list.Add(, t[3], t[2])
     passed := failed := files := skipped := 0
     first := 1  ; the row to show at the end: the first failure, if any
+    note.Text := "AutoHotkey " A_AhkVersion ". Test windows open and close by themselves."
     for t in TESTS {
         row := A_Index
         list.Modify(row, "Vis Col6", "Running...")
-        status.SetText("  Running " row " of " TESTS.Length)
+        Headline("Running " row " of " TESTS.Length, files > 0)
         r := results[row] := RunTest(t[1])
         list.Modify(row, , , , r.passed, r.failed, r.seconds " s", r.result)
         files += r.result = "FAILED", skipped += SubStr(r.result, 1, 7) = "Skipped"
@@ -100,6 +112,7 @@ RunEverything(*) {
             first := row
     }
     list.Modify(first, "Select Focus Vis"), ShowDetails(first)
-    status.SetText("  " Summary(passed, failed, files, skipped))
+    Headline(files ? files " of " TESTS.Length " test files failed" : "All tests passed", files > 0)
+    note.Text := Summary(passed, failed, files, skipped)
     again.Enabled := true
 }
