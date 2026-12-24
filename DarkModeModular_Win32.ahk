@@ -1,8 +1,8 @@
 /*
 DarkModeModular_Win32.ahk — EXPERIMENTAL alpha.37 build on the win32.ahk projection
 
-A copy of DarkModeModular.ahk (main, 2026-10-19; _Alpha is identical below
-its header) that calls Win32 through the win32.ahk projection
+A copy of DarkModeModular.ahk (main, 2026-10-19, plus the MsgBox/InputBox fix
+of 2026-12-24) that calls Win32 through the win32.ahk projection
 (github.com/AutoHotkey/win32.ahk, output branch, lib/v0.0.0-preview) instead
 of string-typed DllCall. The #Import lines find the projection as a Win32\
 folder beside this file or on AhkLibPath. Requires v2.1-alpha.37, the
@@ -11,7 +11,7 @@ builds, and it is not on the promotion path (_Alpha stays the alpha.30 lane
 for main).
 
 What changed against main:
-  Calls      — 611 of main's 666 DllCall sites go through the projection.
+  Calls      — 613 of main's 668 DllCall sites go through the projection.
                Arguments are type-checked, string lengths and cbSize are
                filled in, and HRESULT failures throw OSError.
   Structs    — DM_RECT, DM_POINT, DM_SIZE, DM_PAINTSTRUCT, DM_TEXTMETRICW,
@@ -1393,12 +1393,13 @@ class DarkMenu {
  * system dialogs.
  *
  * Mechanism (after nperovic's DarkMsgBox, reworked for this framework):
- * AHK's MsgBox raises WM_COMMNOTIFY (wParam 1027) and InputBox raises
- * WM_INITDIALOG while the #32770 dialog is being created; a temporary
- * OnMessage monitor catches that moment, themes the dialog and its
- * children, and installs a {@link Subclass} proc answering WM_CTLCOLOR* and
- * WM_ERASEBKGND from the palette. The generic Subclass WM_NCDESTROY reclaim
- * frees the proc when the dialog closes, so nothing leaks per dialog.
+ * a thread-local CBT hook sees the MsgBox dialog (#32770) just before it is
+ * activated, and InputBox raises WM_INITDIALOG, which a temporary OnMessage
+ * monitor catches. (v2.0 also posted WM_COMMNOTIFY 1027 for a MsgBox; stock
+ * v2.1 alphas do not.) That moment themes the dialog and its children, and
+ * installs a {@link Subclass} proc answering WM_CTLCOLOR* and WM_ERASEBKGND
+ * from the palette. The generic Subclass WM_NCDESTROY reclaim frees the proc
+ * when the dialog closes, so nothing leaks per dialog.
  */
 class DarkDialogs {
     static _active := false
@@ -1430,19 +1431,27 @@ class DarkDialogs {
     }
 
     static _CallMsgBox(fn, params*) {
-        static WM_COMMNOTIFY := 0x44
-        handler := ObjBindMethod(this, "_OnCommNotify")
-        OnMessage(WM_COMMNOTIFY, handler)
+        styled := false
+        ; Each call styles the first dialog to come up and then stands aside, so
+        ; a second MsgBox or a file dialog opened meanwhile is not its business.
+        onCbt(code, wParam, lParam) {
+            if code = W32Wm.HCBT_ACTIVATE && !styled && DarkTheme._ClassName(wParam) = "#32770"
+                && !Subclass.IsInstalled(DarkDialogs, wParam) {
+                styled := true
+                DarkDialogs._StyleDialog(wParam)
+            }
+            return W32Wm.CallNextHookEx(, code, W32F.WPARAM(wParam), W32F.LPARAM(lParam)).Value
+        }
+        hookProc := CallbackCreate(onCbt, , 3)
+        hook := W32Wm.SetWindowsHookEx(W32Wm.WINDOWS_HOOK_ID.WH_CBT, hookProc, , W32Thread.GetCurrentThreadId())
         try
-            return this._origMsgBox(params*)
-        finally
-            OnMessage(WM_COMMNOTIFY, handler, 0)
-    }
-
-    static _OnCommNotify(wParam, lParam, msg, hwnd) {
-        ; AHK raises this with wParam 1027 while its MsgBox dialog spins up.
-        if wParam = 1027
-            this._StyleThreadDialogs()
+            ; Parenthesised: this._origMsgBox(...) would pass `this` as the text.
+            return (this._origMsgBox)(params*)
+        finally {
+            if hook.Value
+                W32Wm.UnhookWindowsHookEx(hook)
+            CallbackFree(hookProc)
+        }
     }
 
     static _CallInputBox(fn, params*) {
@@ -1450,34 +1459,13 @@ class DarkDialogs {
         handler := ObjBindMethod(this, "_OnInitDialog")
         OnMessage(WM_INITDIALOG, handler, -1)
         try
-            return this._origInputBox(params*)
+            return (this._origInputBox)(params*)
         finally
             OnMessage(WM_INITDIALOG, handler, 0)
     }
 
     static _OnInitDialog(wParam, lParam, msg, hwnd) {
         this._StyleDialog(hwnd)
-    }
-
-    /** Finds this thread's #32770 dialog and styles it. */
-    static _StyleThreadDialogs() {
-        cb := CallbackCreate(ObjBindMethod(this, "_EnumProc"), , 2)
-        W32Wm.EnumThreadWindows(W32Thread.GetCurrentThreadId(), cb, W32F.LPARAM(0))
-        CallbackFree(cb)
-    }
-
-    static _EnumProc(hwnd, lParam) {
-        if DarkTheme._ClassName(hwnd) = "#32770" {
-            ; Stop only after styling a NEW dialog. Halting on the first
-            ; #32770 found left a second concurrent dialog light whenever an
-            ; already-styled one enumerated first (EnumThreadWindows order is
-            ; unspecified, and a topmost MsgBox reliably comes first).
-            if !Subclass.IsInstalled(this, hwnd) {
-                this._StyleDialog(hwnd)
-                return 0
-            }
-        }
-        return 1
     }
 
     static _StyleDialog(hwnd) {

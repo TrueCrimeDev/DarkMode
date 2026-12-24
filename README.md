@@ -49,7 +49,7 @@ Never include two of these in one script. They declare the same classes.
 
 ## The Win32 projection build
 
-`DarkModeModular_Win32.ahk` is the main build rewritten on [AutoHotkey/win32.ahk](https://github.com/AutoHotkey/win32.ahk), the official Win32 projection (still a preview). 611 of its 666 `DllCall` sites go through the projection instead of string-typed `DllCall`. Arguments are type-checked, string lengths and `cbSize` are filled in, and failed HRESULTs throw `OSError`. It draws the same pixels as the main build in all five presets.
+`DarkModeModular_Win32.ahk` is the main build rewritten on [AutoHotkey/win32.ahk](https://github.com/AutoHotkey/win32.ahk), the official Win32 projection (still a preview). 613 of its 668 `DllCall` sites go through the projection instead of string-typed `DllCall`. Arguments are type-checked, string lengths and `cbSize` are filled in, and failed HRESULTs throw `OSError`. It draws the same pixels as the main build in all five presets.
 
 Setup:
 
@@ -88,8 +88,6 @@ Public API: `DarkGui`, `DarkTheme`, `DarkTitleBar`, `DarkMenu`, `DarkMenuBar`, `
 | `DarkDialogs.ChooseFont(options, name, owner)` | Font picker. Returns `.Options` and `.Name`, ready for `SetFont`, or `""` when cancelled. |
 
 The same handlers style these controls when an existing window already has them, so `DarkGui.Attach()` and `DarkGui.Global()` cover them too.
-
-This build also fixes dark `MsgBox` and `InputBox` on stock v2.1 alphas. There, the main build throws an error on any `MsgBox` or `InputBox` call after `DarkDialogs.Install()` or `DarkGui.Global()`.
 
 ## Showcase
 
@@ -256,6 +254,24 @@ bar.AddBand(search, "Find", 200)
 
 colour := DarkDialogs.ChooseColor(DarkTheme.Colors["Accent"], app)
 ```
+
+## Tests
+
+Run `tests/RunAll.ahk` with the interpreter you want to check. It starts each test file in its own process and lists the results in a dark window; select a row to read its checks. Test windows and dialogs open and close by themselves while it runs.
+
+```bat
+AutoHotkey64.exe tests\RunAll.ahk            results window
+AutoHotkey64.exe tests\RunAll.ahk /console   plain text, exit code 1 on a failure
+```
+
+| Test files | Builds | Covers |
+|---|---|---|
+| `core_*.ahk` | Main, Alpha, Win32 | Every standard control: dark, follows the palette, still works, cleans up. Also `Attach`, `Detach` and `Global`. |
+| `msgbox_*.ahk` | Main, Alpha, Win32 | Dark `MsgBox` and `InputBox`, and the values they return. |
+| `toolbar_ipaddress.ahk`, `rebar_richedit.ahk`, `attach_raw.ahk` | Alpha | The new controls, including ones a script made itself. |
+| `choosecolor.ahk`, `choosefont.ahk` | Alpha | The colour and font dialogs. |
+
+The Win32 tests are skipped when the projection is missing or the interpreter is older than alpha.37. You can also run any test file by itself.
 
 ## Built with this system
 

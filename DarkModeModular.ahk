@@ -1424,12 +1424,13 @@ class DarkMenu {
  * system dialogs.
  *
  * Mechanism (after nperovic's DarkMsgBox, reworked for this framework):
- * AHK's MsgBox raises WM_COMMNOTIFY (wParam 1027) and InputBox raises
- * WM_INITDIALOG while the #32770 dialog is being created; a temporary
- * OnMessage monitor catches that moment, themes the dialog and its
- * children, and installs a {@link Subclass} proc answering WM_CTLCOLOR* and
- * WM_ERASEBKGND from the palette. The generic Subclass WM_NCDESTROY reclaim
- * frees the proc when the dialog closes, so nothing leaks per dialog.
+ * a thread-local CBT hook sees the MsgBox dialog (#32770) just before it is
+ * activated, and InputBox raises WM_INITDIALOG, which a temporary OnMessage
+ * monitor catches. (v2.0 also posted WM_COMMNOTIFY 1027 for a MsgBox; stock
+ * v2.1 alphas do not.) That moment themes the dialog and its children, and
+ * installs a {@link Subclass} proc answering WM_CTLCOLOR* and WM_ERASEBKGND
+ * from the palette. The generic Subclass WM_NCDESTROY reclaim frees the proc
+ * when the dialog closes, so nothing leaks per dialog.
  */
 class DarkDialogs {
     static _active := false
@@ -1461,19 +1462,32 @@ class DarkDialogs {
     }
 
     static _CallMsgBox(fn, params*) {
-        static WM_COMMNOTIFY := 0x44
-        handler := ObjBindMethod(this, "_OnCommNotify")
-        OnMessage(WM_COMMNOTIFY, handler)
+        static WH_CBT := 5, HCBT_ACTIVATE := 5
+        styled := false
+        ; Each call styles the first dialog to come up and then stands aside, so
+        ; a second MsgBox or a file dialog opened meanwhile is not its business.
+        onCbt(code, wParam, lParam) {
+            static clsBuf := Buffer(64, 0)
+            if code = HCBT_ACTIVATE && !styled {
+                DllCall("GetClassNameW", "Ptr", wParam, "Ptr", clsBuf, "Int", 32)
+                if StrGet(clsBuf) = "#32770" && !Subclass.IsInstalled(DarkDialogs, wParam) {
+                    styled := true
+                    DarkDialogs._StyleDialog(wParam)
+                }
+            }
+            return DllCall("CallNextHookEx", "Ptr", 0, "Int", code, "Ptr", wParam, "Ptr", lParam, "Ptr")
+        }
+        hookProc := CallbackCreate(onCbt, , 3)
+        hook := DllCall("SetWindowsHookExW", "Int", WH_CBT, "Ptr", hookProc, "Ptr", 0,
+            "UInt", DllCall("GetCurrentThreadId", "UInt"), "Ptr")
         try
-            return this._origMsgBox(params*)
-        finally
-            OnMessage(WM_COMMNOTIFY, handler, 0)
-    }
-
-    static _OnCommNotify(wParam, lParam, msg, hwnd) {
-        ; AHK raises this with wParam 1027 while its MsgBox dialog spins up.
-        if wParam = 1027
-            this._StyleThreadDialogs()
+            ; Parenthesised: this._origMsgBox(...) would pass `this` as the text.
+            return (this._origMsgBox)(params*)
+        finally {
+            if hook
+                DllCall("UnhookWindowsHookEx", "Ptr", hook)
+            CallbackFree(hookProc)
+        }
     }
 
     static _CallInputBox(fn, params*) {
@@ -1481,36 +1495,13 @@ class DarkDialogs {
         handler := ObjBindMethod(this, "_OnInitDialog")
         OnMessage(WM_INITDIALOG, handler, -1)
         try
-            return this._origInputBox(params*)
+            return (this._origInputBox)(params*)
         finally
             OnMessage(WM_INITDIALOG, handler, 0)
     }
 
     static _OnInitDialog(wParam, lParam, msg, hwnd) {
         this._StyleDialog(hwnd)
-    }
-
-    /** Finds this thread's #32770 dialog and styles it. */
-    static _StyleThreadDialogs() {
-        cb := CallbackCreate(ObjBindMethod(this, "_EnumProc"), , 2)
-        DllCall("EnumThreadWindows", "UInt", DllCall("GetCurrentThreadId", "UInt"), "Ptr", cb, "Ptr", 0)
-        CallbackFree(cb)
-    }
-
-    static _EnumProc(hwnd, lParam) {
-        static clsBuf := Buffer(64, 0)
-        DllCall("GetClassNameW", "Ptr", hwnd, "Ptr", clsBuf, "Int", 32)
-        if StrGet(clsBuf) = "#32770" {
-            ; Stop only after styling a NEW dialog. Halting on the first
-            ; #32770 found left a second concurrent dialog light whenever an
-            ; already-styled one enumerated first (EnumThreadWindows order is
-            ; unspecified, and a topmost MsgBox reliably comes first).
-            if !Subclass.IsInstalled(this, hwnd) {
-                this._StyleDialog(hwnd)
-                return 0
-            }
-        }
-        return 1
     }
 
     static _StyleDialog(hwnd) {

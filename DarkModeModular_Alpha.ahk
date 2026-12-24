@@ -1546,9 +1546,10 @@ class DarkMenu {
  * a thread-local CBT hook sees the MsgBox dialog (#32770) just before it is
  * activated, and InputBox raises WM_INITDIALOG, which a temporary OnMessage
  * monitor catches. (v2.0 also posted WM_COMMNOTIFY 1027 for a MsgBox; stock
- * v2.1 alphas do not.) That moment themes the dialog and its children, and installs a {@link Subclass} proc answering WM_CTLCOLOR* and
- * WM_ERASEBKGND from the palette. The generic Subclass WM_NCDESTROY reclaim
- * frees the proc when the dialog closes, so nothing leaks per dialog.
+ * v2.1 alphas do not.) That moment themes the dialog and its children, and
+ * installs a {@link Subclass} proc answering WM_CTLCOLOR* and WM_ERASEBKGND
+ * from the palette. The generic Subclass WM_NCDESTROY reclaim frees the proc
+ * when the dialog closes, so nothing leaks per dialog.
  */
 class DarkDialogs {
     static _active := false
