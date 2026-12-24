@@ -7,14 +7,15 @@ first. Promotion to the main build: point Tests/DarkMode_Lib.ahk at this file,
 get Tests/DarkMode_Registry_Test.ahk, DarkModeFable_Merge_Test.ahk and
 DarkMode_Leak_Test.ahk to ALL PASS headless plus a clean /validate, then copy
 this file over DarkModeModular.ahk and restore that file's header. Queue and
-log: Lib/DarkModeModular_Alpha.roadmap.md. At the swap the two files were
-identical below the header. Never include this file together with
+log: Lib/DarkModeModular_Alpha.roadmap.md. As of 2026-12-24 the two
+files are identical below the header again. Never include this file together with
 DarkModeModular.ahk or DarkModeModular_Classic.ahk (same class names).
 
 Typed-Struct foundation, plus:
 
   Coverage    — DateTime, Hotkey, Tab/Tab2/Tab3, TreeView checkboxes, dark
-                tooltips (DarkToolTip), dark Edit caret, generalized scrollbars.
+                tooltips (DarkToolTip), dark Edit caret, generalized scrollbars,
+                IP address, toolbar, rebar, Rich Edit, colour and font dialogs.
   Correctness — WM_SETTEXT keeps Button/GroupBox captions in sync; native
                 AddButton/AddEdit/... shorthands route through dark styling;
                 menu-bar tooltips actually display; MIM_BACKGROUND uses the
@@ -40,8 +41,8 @@ Typed-Struct foundation, plus:
                 OnThemeChanged callbacks; palette swaps re-sync DWM title-bar
                 colors and Gui.BackColor per window; DarkTheme.FollowSystem()
                 tracks the OS light/dark setting; per-monitor DPI scaling via
-                GetDpiForWindow plus WM_DPICHANGED handling with a
-                DarkGui.OnDpiChanged() hook.
+                GetDpiForWindow; AHK rescales the controls on WM_DPICHANGED,
+                then DarkGui.OnDpiChanged() callbacks run.
 
 Usage — whole script, one line (every Gui() after it is dark, controls included):
   #Include DarkModeModular_Alpha.ahk
@@ -60,10 +61,12 @@ no auto-execute section.
 Public API: DarkGui, DarkTheme, DarkTitleBar, DarkMenu, DarkMenuBar,
 DarkScrollbar, DarkToolTip (Apply/ApplyAll/AutoApply, plus the cursor-anchored
 Show/Hide helper), DarkDialogs (opt-in dark MsgBox/InputBox via
-DarkDialogs.Install()). All controls added via DarkGui.Add() are
-automatically dark-styled; "+Accent" on buttons for the accent color.
+DarkDialogs.Install(), plus DarkDialogs.ChooseColor / ChooseFont, which need no
+Install). All controls added via DarkGui.Add() are automatically dark-styled;
+"+Accent" on buttons for the accent color.
 Button variants ride instance methods: AddIconButton / AddSplitButton /
-AddCommandLink / AddToggleButton / AddFlatButton.
+AddCommandLink / AddToggleButton / AddFlatButton. So do the controls Gui.Add
+has no type name for: AddIPAddress / AddToolbar / AddReBar / AddRichEdit.
 */
 #Requires AutoHotkey v2.1-alpha.30
 
@@ -320,6 +323,122 @@ Struct DM_MENUBARINFO {
     hMenu:    IntPtr
     hwndMenu: IntPtr
     fFlags:   Int32
+}
+
+; TBBUTTON (x64 padding included via bReserved) for TB_ADDBUTTONSW / TB_GETBUTTON.
+Struct DM_TBBUTTON {
+    iBitmap:   Int32
+    idCommand: Int32
+    fsState:   Int8
+    fsStyle:   Int8
+    bReserved: Int8[6]
+    dwData:    IntPtr
+    iString:   IntPtr
+}
+
+Struct DM_TBBUTTONINFOW {
+    cbSize:    UInt32
+    dwMask:    UInt32
+    idCommand: Int32
+    iImage:    Int32
+    fsState:   Int8
+    fsStyle:   Int8
+    cx:        UInt16
+    lParam:    IntPtr
+    pszText:   IntPtr
+    cchText:   Int32
+}
+
+; REBARBANDINFOW, Vista layout.
+Struct DM_REBARBANDINFOW {
+    cbSize:            UInt32
+    fMask:             UInt32
+    fStyle:            UInt32
+    clrFore:           UInt32
+    clrBack:           UInt32
+    lpText:            IntPtr
+    cch:               UInt32
+    iImage:            Int32
+    hwndChild:         IntPtr
+    cxMinChild:        UInt32
+    cyMinChild:        UInt32
+    cx:                UInt32
+    hbmBack:           IntPtr
+    wID:               UInt32
+    cyChild:           UInt32
+    cyMaxChild:        UInt32
+    cyIntegral:        UInt32
+    cxIdeal:           UInt32
+    lParam:            IntPtr
+    cxHeader:          UInt32
+    rcChevronLocation: DM_RECT
+    uChevronState:     UInt32
+}
+
+Struct DM_CHARRANGE {
+    cpMin: Int32
+    cpMax: Int32
+}
+
+; CHARFORMATW (92 bytes); only the colour members are used.
+Struct DM_CHARFORMATW {
+    cbSize:          UInt32
+    dwMask:          UInt32
+    dwEffects:       UInt32
+    yHeight:         Int32
+    yOffset:         Int32
+    crTextColor:     UInt32
+    bCharSet:        Int8
+    bPitchAndFamily: Int8
+    szFaceName:      UInt16[32]
+}
+
+Struct DM_CHOOSECOLORW {
+    lStructSize:    UInt32
+    hwndOwner:      IntPtr
+    hInstance:      IntPtr
+    rgbResult:      UInt32
+    lpCustColors:   IntPtr
+    Flags:          UInt32
+    lCustData:      IntPtr
+    lpfnHook:       IntPtr
+    lpTemplateName: IntPtr
+}
+
+Struct DM_LOGFONTW {
+    lfHeight:         Int32
+    lfWidth:          Int32
+    lfEscapement:     Int32
+    lfOrientation:    Int32
+    lfWeight:         Int32
+    lfItalic:         Int8
+    lfUnderline:      Int8
+    lfStrikeOut:      Int8
+    lfCharSet:        Int8
+    lfOutPrecision:   Int8
+    lfClipPrecision:  Int8
+    lfQuality:        Int8
+    lfPitchAndFamily: Int8
+    lfFaceName:       UInt16[32]
+}
+
+Struct DM_CHOOSEFONTW {
+    lStructSize:    UInt32
+    hwndOwner:      IntPtr
+    hDC:            IntPtr
+    lpLogFont:      IntPtr
+    iPointSize:     Int32
+    Flags:          UInt32
+    rgbColors:      UInt32
+    lCustData:      IntPtr
+    lpfnHook:       IntPtr
+    lpTemplateName: IntPtr
+    hInstance:      IntPtr
+    lpszStyle:      IntPtr
+    nFontType:      UInt16
+    alignment:      UInt16
+    nSizeMin:       Int32
+    nSizeMax:       Int32
 }
 
 /**
@@ -1423,12 +1542,13 @@ class DarkMenu {
  * system dialogs.
  *
  * Mechanism (after nperovic's DarkMsgBox, reworked for this framework):
- * AHK's MsgBox raises WM_COMMNOTIFY (wParam 1027) and InputBox raises
- * WM_INITDIALOG while the #32770 dialog is being created; a temporary
- * OnMessage monitor catches that moment, themes the dialog and its
- * children, and installs a {@link Subclass} proc answering WM_CTLCOLOR* and
- * WM_ERASEBKGND from the palette. The generic Subclass WM_NCDESTROY reclaim
- * frees the proc when the dialog closes, so nothing leaks per dialog.
+ * a thread-local CBT hook sees the MsgBox dialog (#32770) just before it is
+ * activated, and InputBox raises WM_INITDIALOG, which a temporary OnMessage
+ * monitor catches. (v2.0 also posted WM_COMMNOTIFY 1027 for a MsgBox; stock
+ * v2.1 alphas do not.) That moment themes the dialog and its children, and
+ * installs a {@link Subclass} proc answering WM_CTLCOLOR* and WM_ERASEBKGND
+ * from the palette. The generic Subclass WM_NCDESTROY reclaim frees the proc
+ * when the dialog closes, so nothing leaks per dialog.
  */
 class DarkDialogs {
     static _active := false
@@ -1460,19 +1580,32 @@ class DarkDialogs {
     }
 
     static _CallMsgBox(fn, params*) {
-        static WM_COMMNOTIFY := 0x44
-        handler := ObjBindMethod(this, "_OnCommNotify")
-        OnMessage(WM_COMMNOTIFY, handler)
+        static WH_CBT := 5, HCBT_ACTIVATE := 5
+        styled := false
+        ; Each call styles the first dialog to come up and then stands aside, so
+        ; a second MsgBox or a file dialog opened meanwhile is not its business.
+        onCbt(code, wParam, lParam) {
+            static clsBuf := Buffer(64, 0)
+            if code = HCBT_ACTIVATE && !styled {
+                DllCall("GetClassNameW", "Ptr", wParam, "Ptr", clsBuf, "Int", 32)
+                if StrGet(clsBuf) = "#32770" && !Subclass.IsInstalled(DarkDialogs, wParam) {
+                    styled := true
+                    DarkDialogs._StyleDialog(wParam)
+                }
+            }
+            return DllCall("CallNextHookEx", "Ptr", 0, "Int", code, "Ptr", wParam, "Ptr", lParam, "Ptr")
+        }
+        hookProc := CallbackCreate(onCbt, , 3)
+        hook := DllCall("SetWindowsHookExW", "Int", WH_CBT, "Ptr", hookProc, "Ptr", 0,
+            "UInt", DllCall("GetCurrentThreadId", "UInt"), "Ptr")
         try
-            return this._origMsgBox(params*)
-        finally
-            OnMessage(WM_COMMNOTIFY, handler, 0)
-    }
-
-    static _OnCommNotify(wParam, lParam, msg, hwnd) {
-        ; AHK raises this with wParam 1027 while its MsgBox dialog spins up.
-        if wParam = 1027
-            this._StyleThreadDialogs()
+            ; Parenthesised: this._origMsgBox(...) would pass `this` as the text.
+            return (this._origMsgBox)(params*)
+        finally {
+            if hook
+                DllCall("UnhookWindowsHookEx", "Ptr", hook)
+            CallbackFree(hookProc)
+        }
     }
 
     static _CallInputBox(fn, params*) {
@@ -1480,7 +1613,7 @@ class DarkDialogs {
         handler := ObjBindMethod(this, "_OnInitDialog")
         OnMessage(WM_INITDIALOG, handler, -1)
         try
-            return this._origInputBox(params*)
+            return (this._origInputBox)(params*)
         finally
             OnMessage(WM_INITDIALOG, handler, 0)
     }
@@ -1489,40 +1622,23 @@ class DarkDialogs {
         this._StyleDialog(hwnd)
     }
 
-    /** Finds this thread's #32770 dialog and styles it. */
-    static _StyleThreadDialogs() {
-        cb := CallbackCreate(ObjBindMethod(this, "_EnumProc"), , 2)
-        DllCall("EnumThreadWindows", "UInt", DllCall("GetCurrentThreadId", "UInt"), "Ptr", cb, "Ptr", 0)
-        CallbackFree(cb)
-    }
-
-    static _EnumProc(hwnd, lParam) {
-        static clsBuf := Buffer(64, 0)
-        DllCall("GetClassNameW", "Ptr", hwnd, "Ptr", clsBuf, "Int", 32)
-        if StrGet(clsBuf) = "#32770" {
-            ; Stop only after styling a NEW dialog. Halting on the first
-            ; #32770 found left a second concurrent dialog light whenever an
-            ; already-styled one enumerated first (EnumThreadWindows order is
-            ; unspecified, and a topmost MsgBox reliably comes first).
-            if !Subclass.IsInstalled(this, hwnd) {
-                this._StyleDialog(hwnd)
-                return 0
-            }
-        }
-        return 1
-    }
-
-    static _StyleDialog(hwnd) {
+    /** @param {Boolean} [messageBox=true] - MsgBox/InputBox layout: composited,
+     *  children clipped, with the button strip. The colour and font dialogs
+     *  draw straight to their window DC, which compositing breaks, rely on the
+     *  dialog filling the inside of their group boxes, and have no strip. */
+    static _StyleDialog(hwnd, messageBox := true) {
         static GWL_STYLE := -16, GWL_EXSTYLE := -20
         static WS_CLIPCHILDREN := 0x02000000, WS_CLIPSIBLINGS := 0x04000000
         static WS_EX_COMPOSITED := 0x02000000
         static RDW_FLAGS := 0x1 | 0x4 | 0x80  ; INVALIDATE | ERASE | ALLCHILDREN
         if Subclass.IsInstalled(this, hwnd)
             return
-        style := DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", GWL_STYLE, "Ptr")
-        DllCall("SetWindowLongPtr", "Ptr", hwnd, "Int", GWL_STYLE, "Ptr", style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS)
-        ex := DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", GWL_EXSTYLE, "Ptr")
-        DllCall("SetWindowLongPtr", "Ptr", hwnd, "Int", GWL_EXSTYLE, "Ptr", ex | WS_EX_COMPOSITED)
+        if messageBox {
+            style := DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", GWL_STYLE, "Ptr")
+            DllCall("SetWindowLongPtr", "Ptr", hwnd, "Int", GWL_STYLE, "Ptr", style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS)
+            ex := DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", GWL_EXSTYLE, "Ptr")
+            DllCall("SetWindowLongPtr", "Ptr", hwnd, "Int", GWL_EXSTYLE, "Ptr", ex | WS_EX_COMPOSITED)
+        }
         DllCall("uxtheme\SetWindowTheme", "Ptr", hwnd, "Str", "DarkMode_Explorer", "Ptr", 0)
         DarkTitleBar.Apply(hwnd, DarkTheme.IsDarkPalette())
         if VerCompare(A_OSVersion, "10.0.22000") >= 0 {
@@ -1540,8 +1656,22 @@ class DarkDialogs {
             static buf := Buffer(64, 0)
             DllCall("GetClassNameW", "Ptr", child, "Ptr", buf, "Int", 32)
             cls := StrGet(buf)
-            DllCall("uxtheme\SetWindowTheme", "Ptr", child, "Str", cls = "Edit" ? "DarkMode_CFD" : "DarkMode_Explorer", "Ptr", 0)
-            if cls = "Button"
+            ; BS_* kind: 7 is a group box, 2..6 and 9 are checkboxes and radios.
+            kind := cls = "Button" ? DllCall("GetWindowLongPtr", "Ptr", child, "Int", GWL_STYLE, "Ptr") & 0xF : 0
+            if kind = 7 {
+                _DarkGroupBox.ApplyDarkMode({ Hwnd: child })
+                return 1
+            }
+            if this._CheckPart(child) {
+                ; Dark glyphs come from the "Explorer" theme; the caption is
+                ; painted from the dialog's WM_NOTIFY (NM_CUSTOMDRAW).
+                DarkTheme.AllowDarkMode(child)
+                DllCall("uxtheme\SetWindowTheme", "Ptr", child, "Str", "Explorer", "Ptr", 0)
+                return 1
+            }
+            DllCall("uxtheme\SetWindowTheme", "Ptr", child, "Str",
+                cls = "Edit" || cls = "ComboBox" ? "DarkMode_CFD" : "DarkMode_Explorer", "Ptr", 0)
+            if cls = "Button" && messageBox
                 btns.Push(child)
             return 1
         }
@@ -1558,7 +1688,10 @@ class DarkDialogs {
         static WM_CTLCOLORSTATIC := 0x0138
         static WM_CTLCOLORBTN := 0x0135
         static WM_CTLCOLOREDIT := 0x0133
+        static WM_CTLCOLORLISTBOX := 0x0134
         static WM_ERASEBKGND := 0x0014
+        static WM_DRAWITEM := 0x002B
+        static WM_NOTIFY := 0x004E, NM_CUSTOMDRAW := -12, CDDS_PREPAINT := 0x1, CDRF_SKIPDEFAULT := 0x4
         static TRANSPARENT := 1
 
         switch msg {
@@ -1570,7 +1703,21 @@ class DarkDialogs {
                 DllCall("gdi32\SetBkMode", "Ptr", wParam, "Int", TRANSPARENT)
                 return DarkTheme.GetBrush("Background")
             case WM_CTLCOLORBTN:
-                return DarkTheme.GetBrush("Controls")
+                return DarkTheme.GetBrush(btns.Length ? "Controls" : "Background")
+            case WM_CTLCOLORLISTBOX:
+                return DarkWindowProc.CtlColorReply(wParam, "Font", "Controls")
+            case WM_DRAWITEM:
+                if this._DrawListItem(DM_DRAWITEMSTRUCT.At(lParam))
+                    return 1
+            case WM_NOTIFY:
+                part := this._CheckPart(DM_NMHDR.At(lParam).hwndFrom)
+                if part && DM_NMHDR.At(lParam).code = NM_CUSTOMDRAW {
+                    draw := DM_NMCUSTOMDRAW.At(lParam)
+                    if draw.dwDrawStage = CDDS_PREPAINT {
+                        _DarkRadio.Paint(draw.hdr.hwndFrom, draw.hdc, draw.uItemState, part)
+                        return CDRF_SKIPDEFAULT
+                    }
+                }
             case WM_CTLCOLOREDIT:
                 DllCall("gdi32\SetTextColor", "Ptr", wParam, "UInt", DarkTheme.RGBtoBGR(DarkTheme.Colors["Font"]))
                 DllCall("gdi32\SetBkColor", "Ptr", wParam, "UInt", DarkTheme.RGBtoBGR(DarkTheme.Colors["Controls"]))
@@ -1601,6 +1748,165 @@ class DarkDialogs {
                 return 1
         }
         return Subclass.Forward(hwnd, msg, wParam, lParam)
+    }
+
+    /**
+     * The system colour picker, dark. Works without Install().
+     * @param {Integer} [initial=0xFFFFFF] - Starting colour, 0xRRGGBB
+     * @param {Gui|Integer} [owner=0] - Owning window; it is disabled while the dialog is open
+     * @returns {Integer|String} 0xRRGGBB, or "" when cancelled. Black is 0, so
+     *   test the result against "" rather than for truth.
+     */
+    static ChooseColor(initial := 0xFFFFFF, owner := 0) {
+        static CC_RGBINIT := 0x1, CC_FULLOPEN := 0x2, CC_ENABLEHOOK := 0x10, CC_ANYCOLOR := 0x100
+        static custom := 0   ; the 16 custom colours last for the script's lifetime
+        if !custom {
+            custom := Buffer(64)
+            loop 16
+                NumPut("UInt", 0xFFFFFF, custom, (A_Index - 1) * 4)
+        }
+        cc := DM_CHOOSECOLORW()
+        cc.lStructSize := cc.Size
+        cc.hwndOwner := IsObject(owner) ? owner.Hwnd : owner
+        cc.rgbResult := DarkTheme.RGBtoBGR(initial)
+        cc.lpCustColors := custom.Ptr
+        cc.Flags := CC_RGBINIT | CC_FULLOPEN | CC_ANYCOLOR
+        if !this._ShowCommonDialog("comdlg32\ChooseColorW", cc, CC_ENABLEHOOK)
+            return ""
+        return DarkTheme.BGRtoRGB(cc.rgbResult)
+    }
+
+    /**
+     * The system font picker, dark. Works without Install(). Takes and returns
+     * the same words SetFont does:
+     *
+     *     if font := DarkDialogs.ChooseFont("s11 bold", "Consolas", app)
+     *         edit.SetFont(font.Options, font.Name)
+     *
+     * @param {String} [options="s9"] - SetFont options: sN bold italic underline strike cRRGGBB
+     * @param {String} [name="Segoe UI"] - Starting typeface
+     * @param {Gui|Integer} [owner=0] - Owning window
+     * @returns {Object|String} { Name, Options, Size, Weight, Italic, Underline, Strike, Color }, or "" when cancelled
+     */
+    static ChooseFont(options := "s9", name := "Segoe UI", owner := 0) {
+        static CF_SCREENFONTS := 0x1, CF_ENABLEHOOK := 0x8, CF_INITTOLOGFONTSTRUCT := 0x40
+        static CF_EFFECTS := 0x100, CF_FORCEFONTEXIST := 0x10000, CF_NOVERTFONTS := 0x1000000
+        static DEFAULT_CHARSET := 1
+        has(word) => RegExMatch(options, "i)(?<!\S)" word "(?!\S)") > 0
+        size := RegExMatch(options, "i)(?<!\S)s(\d+(?:\.\d+)?)(?!\S)", &m) ? Number(m[1]) : 9
+        color := RegExMatch(options, "i)(?<!\S)c([0-9a-f]{6})(?!\S)", &m) ? Integer("0x" m[1]) : DarkTheme.Colors["Font"]
+        lf := DM_LOGFONTW()
+        lf.lfHeight := -Round(size * A_ScreenDPI / 72)
+        lf.lfWeight := has("bold") ? 700 : 400
+        lf.lfItalic := has("italic"), lf.lfUnderline := has("underline"), lf.lfStrikeOut := has("strike")
+        lf.lfCharSet := DEFAULT_CHARSET
+        StrPut(SubStr(name, 1, 31), lf.lfFaceName.Ptr, 32, "UTF-16")
+        cf := DM_CHOOSEFONTW()
+        cf.lStructSize := cf.Size
+        cf.hwndOwner := IsObject(owner) ? owner.Hwnd : owner
+        cf.lpLogFont := lf.Ptr
+        cf.rgbColors := DarkTheme.RGBtoBGR(color)
+        cf.Flags := CF_SCREENFONTS | CF_EFFECTS | CF_INITTOLOGFONTSTRUCT | CF_FORCEFONTEXIST | CF_NOVERTFONTS
+        if !this._ShowCommonDialog("comdlg32\ChooseFontW", cf, CF_ENABLEHOOK)
+            return ""
+        font := {
+            Name: StrGet(lf.lfFaceName.Ptr, 32, "UTF-16"),
+            Size: cf.iPointSize / 10,
+            Weight: lf.lfWeight,
+            Italic: lf.lfItalic != 0,
+            Underline: lf.lfUnderline != 0,
+            Strike: lf.lfStrikeOut != 0,
+            Color: DarkTheme.BGRtoRGB(cf.rgbColors)
+        }
+        font.Options := Format("norm s{:g} w{} c{:06X}", font.Size, font.Weight, font.Color)
+            . (font.Italic ? " italic" : "") (font.Underline ? " underline" : "") (font.Strike ? " strike" : "")
+        return font
+    }
+
+    /** Runs a comdlg32 dialog with a hook that styles it before it is shown. */
+    static _ShowCommonDialog(fn, params, hookFlag) {
+        hook := 0
+        if !DarkTheme.StandDown() {
+            DarkMenu.Apply()
+            hook := CallbackCreate(ObjBindMethod(this, "_CommonDialogHook"), , 4)
+            params.lpfnHook := hook
+            params.Flags |= hookFlag
+        }
+        try {
+            if DllCall(fn, "Ptr", params, "Int")
+                return true
+            failure := DllCall("comdlg32\CommDlgExtendedError", "UInt")
+            if failure   ; 0 means the user cancelled
+                throw Error("The dialog could not be opened", -2, Format("CommDlgExtendedError 0x{:04X}", failure))
+            return false
+        } finally {
+            if hook
+                CallbackFree(hook)
+        }
+    }
+
+    static _CommonDialogHook(hwnd, msg, wParam, lParam) {
+        static WM_INITDIALOG := 0x0110
+        if msg != WM_INITDIALOG
+            return 0
+        this._StyleDialog(hwnd, false)
+        return 1
+    }
+
+    /** BP_CHECKBOX (3) or BP_RADIOBUTTON (2) for a check-style Button, else 0. */
+    static _CheckPart(hwnd) {
+        static clsBuf := Buffer(64, 0)
+        DllCall("GetClassNameW", "Ptr", hwnd, "Ptr", clsBuf, "Int", 32)
+        if StrGet(clsBuf) != "Button"
+            return 0
+        switch DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", -16, "Ptr") & 0xF {
+            case 2, 3, 5, 6: return 3    ; BS_CHECKBOX, AUTOCHECKBOX, 3STATE, AUTO3STATE
+            case 4, 9:       return 2    ; BS_RADIOBUTTON, AUTORADIOBUTTON
+        }
+        return 0
+    }
+
+    /**
+     * Paints one row of the font dialog's owner-drawn combos, which the dialog
+     * itself fills from the light system colours.
+     * @returns {Boolean} false for anything that is not a combo of strings
+     */
+    static _DrawListItem(dis) {
+        static ODT_COMBOBOX := 3, ODS_SELECTED := 0x1, ODS_DISABLED := 0x4, CBS_HASSTRINGS := 0x200
+        static CB_GETLBTEXT := 0x0148, CB_GETLBTEXTLEN := 0x0149, cmb4 := 0x0473
+        static DT_VCENTER := 0x4, DT_SINGLELINE := 0x20, DT_NOPREFIX := 0x800, DT_END_ELLIPSIS := 0x8000
+        if dis.CtlType != ODT_COMBOBOX
+            return false
+        if dis.itemID = 0xFFFFFFFF {   ; nothing selected
+            DllCall("FillRect", "Ptr", dis.hDC, "Ptr", dis.rcItem.Ptr, "Ptr", DarkTheme.GetBrush("Controls"))
+            return true
+        }
+        if !(DllCall("GetWindowLongPtr", "Ptr", dis.hwndItem, "Int", -16, "Ptr") & CBS_HASSTRINGS)
+            return false
+        len := SendMessage(CB_GETLBTEXTLEN, dis.itemID, 0, dis.hwndItem) << 32 >> 32
+        if len < 0
+            return false
+        buf := Buffer((len + 1) * 2, 0)
+        SendMessage(CB_GETLBTEXT, dis.itemID, buf.Ptr, dis.hwndItem)
+        rc := dis.rcItem
+        DllCall("FillRect", "Ptr", dis.hDC, "Ptr", rc.Ptr, "Ptr",
+            DarkTheme.GetBrush((dis.itemState & ODS_SELECTED) ? "Selection" : "Controls"))
+        pad := DarkTheme.Scale(4, dis.hwndItem)
+        left := rc.left + pad
+        if dis.CtlID = cmb4 {
+            ; The colour list: a swatch of the item's COLORREF before its name.
+            swatch := _DarkButton._MakeRect(left, rc.top + 2, left + DarkTheme.Scale(24, dis.hwndItem), rc.bottom - 2)
+            DllCall("FillRect", "Ptr", dis.hDC, "Ptr", swatch, "Ptr", DarkTheme.GetSolidBrush(DarkTheme.BGRtoRGB(dis.itemData & 0xFFFFFF)))
+            DllCall("FrameRect", "Ptr", dis.hDC, "Ptr", swatch, "Ptr", DarkTheme.GetBrush("Border"))
+            left := swatch.right + pad
+        }
+        textRc := _DarkButton._MakeRect(left, rc.top, rc.right, rc.bottom)
+        DllCall("SetBkMode", "Ptr", dis.hDC, "Int", 1)
+        DllCall("SetTextColor", "Ptr", dis.hDC, "UInt",
+            DarkTheme.RGBtoBGR(DarkTheme.Colors[(dis.itemState & ODS_DISABLED) ? "DisabledText" : "Font"]))
+        DllCall("DrawTextW", "Ptr", dis.hDC, "Ptr", buf, "Int", -1, "Ptr", textRc,
+            "UInt", DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS)
+        return true
     }
 }
 
@@ -4647,7 +4953,9 @@ class _DarkRadio {
         return CDRF_SKIPDEFAULT
     }
 
-    static Paint(hwnd, hdc, itemState) {
+    /** @param {Integer} [part=2] - BP_RADIOBUTTON, or 3 (BP_CHECKBOX, same state
+     *  numbering) for the checkboxes of a themed system dialog */
+    static Paint(hwnd, hdc, itemState, part := 2) {
         saved := DllCall("SaveDC", "Ptr", hdc, "Int")
         try {
             rc := DM_RECT()
@@ -4663,23 +4971,24 @@ class _DarkRadio {
             size := DM_SIZE()
             glyphW := DarkTheme.Scale(16, hwnd), glyphH := glyphW
             if theme && DllCall("uxtheme\GetThemePartSize", "Ptr", theme, "Ptr", hdc,
-                "Int", 2, "Int", state, "Ptr", 0, "Int", 1, "Ptr", size, "Int") >= 0 {
+                "Int", part, "Int", state, "Ptr", 0, "Int", 1, "Ptr", size, "Int") >= 0 {
                 glyphW := size.cx, glyphH := size.cy
             }
             glyphY := Max(0, (rc.bottom - glyphH) // 2)
             glyphX := style & 0x20 ? Max(0, rc.right - glyphW) : 0 ; BS_LEFTTEXT
             glyph := _DarkButton._MakeRect(glyphX, glyphY, glyphX + glyphW, glyphY + glyphH)
             if !theme || DllCall("uxtheme\DrawThemeBackground", "Ptr", theme, "Ptr", hdc,
-                "Int", 2, "Int", state, "Ptr", glyph, "Ptr", 0, "Int") < 0 {
+                "Int", part, "Int", state, "Ptr", glyph, "Ptr", 0, "Int") < 0 {
                 ; Deterministic palette fallback if no theme data is available.
                 color := DarkTheme.Colors[enabled ? "Accent" : "DisabledText"]
                 oldBrush := DllCall("SelectObject", "Ptr", hdc, "Ptr", DarkTheme.GetBrush("Controls"), "Ptr")
                 oldPen := DllCall("SelectObject", "Ptr", hdc, "Ptr", DarkTheme.GetPen(color), "Ptr")
-                DllCall("Ellipse", "Ptr", hdc, "Int", glyph.left, "Int", glyph.top, "Int", glyph.right, "Int", glyph.bottom, "Int")
+                shape := part = 3 ? "Rectangle" : "Ellipse"
+                DllCall(shape, "Ptr", hdc, "Int", glyph.left, "Int", glyph.top, "Int", glyph.right, "Int", glyph.bottom, "Int")
                 if checked {
                     DllCall("SelectObject", "Ptr", hdc, "Ptr", DarkTheme.GetSolidBrush(color), "Ptr")
                     inset := Max(3, glyphW // 4)
-                    DllCall("Ellipse", "Ptr", hdc, "Int", glyph.left + inset, "Int", glyph.top + inset,
+                    DllCall(shape, "Ptr", hdc, "Int", glyph.left + inset, "Int", glyph.top + inset,
                         "Int", glyph.right - inset, "Int", glyph.bottom - inset, "Int")
                 }
                 DllCall("SelectObject", "Ptr", hdc, "Ptr", oldPen, "Ptr")
@@ -6576,6 +6885,787 @@ class _DarkTab {
     }
 }
 
+/** Registers the comctl32 classes AHK itself never asks for: toolbar
+ *  (ICC_BAR_CLASSES), rebar (ICC_COOL_CLASSES), IP address (ICC_INTERNET_CLASSES). */
+class _DarkCommonControls {
+    static _ready := false
+
+    static Ensure() {
+        if this._ready
+            return
+        icc := Buffer(8, 0)
+        NumPut("UInt", 8, "UInt", 0x4 | 0x400 | 0x800, icc)
+        DllCall("comctl32\InitCommonControlsEx", "Ptr", icc)
+        this._ready := true
+    }
+}
+
+/**
+ * Dark IP address field (SysIPAddress32).
+ *
+ *     ip := app.AddIPAddress("x16 y16 w200 h26", "192.168.1.10")
+ *     ip.Address            ; "192.168.1.10", or "" while every field is empty
+ *     ip.Address := ""      ; clears it
+ *
+ * The four fields are child Edits of the control, so their WM_CTLCOLOR goes to
+ * the control and never to the DarkGui frame: a subclass answers it, and paints
+ * the frame and the dots. The control lays its fields out at the top of the
+ * rect whatever its height, so they are re-centred on size and font changes.
+ */
+class _DarkIPAddress {
+
+    static Create(owner, options, address := "") {
+        _DarkCommonControls.Ensure()
+        ctrl := DarkGui._AddStyled(owner, "Custom", "ClassSysIPAddress32 " options)
+        ctrl.DefineProp("Address", {
+            Get: (c) => _DarkIPAddress.GetAddress(c.Hwnd),
+            Set: (c, value) => _DarkIPAddress.SetAddress(c.Hwnd, value)
+        })
+        if address != ""
+            ctrl.Address := address
+        return ctrl
+    }
+
+    static GetAddress(hwnd) {
+        static IPM_GETADDRESS := 0x0466, IPM_ISBLANK := 0x0469
+        if SendMessage(IPM_ISBLANK, 0, 0, hwnd)
+            return ""
+        addr := Buffer(4, 0)
+        SendMessage(IPM_GETADDRESS, 0, addr.Ptr, hwnd)
+        v := NumGet(addr, 0, "UInt")
+        return Format("{}.{}.{}.{}", (v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+    }
+
+    static SetAddress(hwnd, address) {
+        static IPM_CLEARADDRESS := 0x0464, IPM_SETADDRESS := 0x0465
+        if address = "" {
+            SendMessage(IPM_CLEARADDRESS, 0, 0, hwnd)
+            return
+        }
+        packed := 0
+        parts := StrSplit(address, ".")
+        for part in parts {
+            if parts.Length != 4 || !RegExMatch(part, "^\d{1,3}$") || part > 255
+                throw ValueError("Address must be four numbers from 0 to 255, like 192.168.1.10", -2, address)
+            packed := (packed << 8) | Integer(part)
+        }
+        SendMessage(IPM_SETADDRESS, 0, packed, hwnd)
+    }
+
+    static Apply(owner, ctrl, options := "", content?) {
+        DarkTheme.AllowDarkMode(ctrl.Hwnd)
+        DarkTheme.RemoveBorder(ctrl.Hwnd)
+        Subclass.InstallProc(this, ctrl.Hwnd)
+        this._CenterFields(ctrl.Hwnd)
+        DllCall("InvalidateRect", "Ptr", ctrl.Hwnd, "Ptr", 0, "Int", 1, "Void")
+    }
+
+    static Remove(hwnd) => Subclass.Uninstall(this, hwnd)
+
+    /** The field Edits as DM_RECTs in the control's client coordinates, left to right. */
+    static _Fields(hwnd) {
+        static GW_CHILD := 5, GW_HWNDNEXT := 2
+        fields := []
+        h := DllCall("GetWindow", "Ptr", hwnd, "UInt", GW_CHILD, "Ptr")
+        while h {
+            rc := DM_RECT()
+            DllCall("GetWindowRect", "Ptr", h, "Ptr", rc)
+            DllCall("MapWindowPoints", "Ptr", 0, "Ptr", hwnd, "Ptr", rc, "UInt", 2, "Int")
+            pos := 1
+            while pos <= fields.Length && fields[pos].rc.left < rc.left
+                pos++
+            fields.InsertAt(pos, { hwnd: h, rc: rc })
+            h := DllCall("GetWindow", "Ptr", h, "UInt", GW_HWNDNEXT, "Ptr")
+        }
+        return fields
+    }
+
+    /** The control's font, or its first field's when it does not report one. */
+    static _Font(hwnd) {
+        static WM_GETFONT := 0x0031, GW_CHILD := 5
+        return SendMessage(WM_GETFONT, 0, 0, hwnd)
+            || SendMessage(WM_GETFONT, 0, 0, DllCall("GetWindow", "Ptr", hwnd, "UInt", GW_CHILD, "Ptr"))
+    }
+
+    static _CenterFields(hwnd) {
+        static WM_SETFONT := 0x0030
+        static SWP_NOZORDER := 0x4, SWP_NOACTIVATE := 0x10
+        rc := DM_RECT(), tm := DM_TEXTMETRICW()
+        DllCall("GetClientRect", "Ptr", hwnd, "Ptr", rc)
+        hdc := DllCall("GetDC", "Ptr", hwnd, "Ptr")
+        hFont := this._Font(hwnd)
+        oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+        DllCall("GetTextMetricsW", "Ptr", hdc, "Ptr", tm)
+        if oldFont
+            DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+        DllCall("ReleaseDC", "Ptr", hwnd, "Ptr", hdc, "Int")
+        fieldH := Min(tm.tmHeight, rc.bottom - 2)
+        for f in this._Fields(hwnd) {
+            SendMessage(WM_SETFONT, hFont, 1, f.hwnd)
+            DllCall("SetWindowPos", "Ptr", f.hwnd, "Ptr", 0, "Int", f.rc.left, "Int", (rc.bottom - fieldH) // 2,
+                "Int", f.rc.right - f.rc.left, "Int", fieldH, "UInt", SWP_NOZORDER | SWP_NOACTIVATE)
+        }
+    }
+
+    static Proc(targetHwnd, hwnd, msg, wParam, lParam) {
+        static WM_PAINT := 0x000F, WM_ERASEBKGND := 0x0014, WM_COMMAND := 0x0111
+        static WM_SIZE := 0x0005, WM_SETFONT := 0x0030, WM_ENABLE := 0x000A
+        static WM_CTLCOLOREDIT := 0x0133, WM_CTLCOLORSTATIC := 0x0138
+        switch msg {
+            case WM_CTLCOLOREDIT:   return DarkWindowProc.CtlColorReply(wParam, "Font", "Controls")
+            case WM_CTLCOLORSTATIC: return DarkWindowProc.CtlColorReply(wParam, "DisabledText", "DisabledBg")
+            case WM_ERASEBKGND:     return 1
+            case WM_PAINT:
+                this.Paint(targetHwnd)
+                return 0
+            case WM_SIZE, WM_SETFONT:
+                result := Subclass.Forward(hwnd, msg, wParam, lParam)
+                this._CenterFields(targetHwnd)
+                DllCall("InvalidateRect", "Ptr", targetHwnd, "Ptr", 0, "Int", 1, "Void")
+                return result
+            case WM_COMMAND, WM_ENABLE:
+                ; EN_SETFOCUS / EN_KILLFOCUS from a field: the outline shows focus.
+                result := Subclass.Forward(hwnd, msg, wParam, lParam)
+                code := wParam >> 16
+                if msg = WM_ENABLE || code = 0x100 || code = 0x200
+                    DllCall("InvalidateRect", "Ptr", targetHwnd, "Ptr", 0, "Int", 1, "Void")
+                return result
+        }
+        return Subclass.Forward(hwnd, msg, wParam, lParam)
+    }
+
+    static Paint(hwnd) {
+        static TRANSPARENT := 1
+        static DT_CENTER := 0x1, DT_SINGLELINE := 0x20, DT_NOCLIP := 0x100
+        ps := DM_PAINTSTRUCT()
+        hdc := DllCall("BeginPaint", "Ptr", hwnd, "Ptr", ps, "Ptr")
+        rc := DM_RECT()
+        DllCall("GetClientRect", "Ptr", hwnd, "Ptr", rc)
+        enabled := DllCall("IsWindowEnabled", "Ptr", hwnd)
+        focused := enabled && DllCall("IsChild", "Ptr", hwnd, "Ptr", DllCall("GetFocus", "Ptr"))
+        DllCall("FillRect", "Ptr", hdc, "Ptr", rc, "Ptr", DarkTheme.GetBrush(enabled ? "Controls" : "DisabledBg"))
+        DllCall("FrameRect", "Ptr", hdc, "Ptr", rc, "Ptr", DarkTheme.GetBrush(focused ? "Accent" : "Border"))
+        hFont := this._Font(hwnd)
+        oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+        DllCall("SetBkMode", "Ptr", hdc, "Int", TRANSPARENT)
+        DllCall("SetTextColor", "Ptr", hdc, "UInt", DarkTheme.RGBtoBGR(DarkTheme.Colors[enabled ? "Font" : "DisabledText"]))
+        ; Dots share the fields' text line, so they sit on the digits' baseline.
+        fields := this._Fields(hwnd)
+        loop fields.Length - 1 {
+            gap := _DarkButton._MakeRect(fields[A_Index].rc.right, fields[A_Index].rc.top,
+                fields[A_Index + 1].rc.left, fields[A_Index].rc.bottom)
+            DllCall("DrawTextW", "Ptr", hdc, "Str", ".", "Int", 1, "Ptr", gap, "UInt", DT_CENTER | DT_SINGLELINE | DT_NOCLIP)
+        }
+        if oldFont
+            DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+        DllCall("EndPaint", "Ptr", hwnd, "Ptr", ps)
+    }
+}
+
+/**
+ * Dark native toolbar (ToolbarWindow32).
+ *
+ *     tb := app.AddToolbar("x0 y0 w500")
+ *     tb.AddItem("New", (ctrl, id) => MsgBox("New"), "shell32.dll,0")
+ *     tb.AddSep()
+ *     wrap := tb.AddItem("Wrap", OnWrap, , "Check Checked")
+ *     tb.SetItemEnabled(wrap, false)
+ *
+ * Every button is painted in the parent's NM_CUSTOMDRAW reply from what the
+ * control reports (text, image list, style, state), so a toolbar the script
+ * built with raw TB_* messages and handed to Attach looks the same.
+ */
+class _DarkToolbar {
+    /** @type {Map} toolbar hwnd -> Map(command id -> callback) */
+    static _callbacks := Map()
+    /** @type {Map} toolbar hwnd -> image list built by AddItem (the control never frees it) */
+    static _imageLists := Map()
+
+    /** Subclass owner key for the parent-side WM_COMMAND route. */
+    class Commands {
+    }
+
+    static Create(owner, options := "") {
+        static STYLES := 0x800 | 0x1000 | 0x100      ; TBSTYLE_FLAT | LIST | TOOLTIPS
+            | 0x40 | 0x8 | 0x4                       ; CCS_NODIVIDER | NOPARENTALIGN | NORESIZE
+        static TB_SETPADDING := 0x0457, TB_SETBITMAPSIZE := 0x0420
+        _DarkCommonControls.Ensure()
+        ctrl := DarkGui._AddStyled(owner, "Custom", "ClassToolbarWindow32 +" STYLES " " options)
+        hwnd := ctrl.Hwnd
+        this._Setup(hwnd)
+        SendMessage(TB_SETBITMAPSIZE, 0, 0, hwnd)
+        SendMessage(TB_SETPADDING, 0, DarkTheme.Scale(14, hwnd) | (DarkTheme.Scale(10, hwnd) << 16), hwnd)
+        this._callbacks[hwnd] := Map()
+        ; The commands go to the window the toolbar was created on, and stay
+        ; there when it is later moved into a rebar band.
+        parentWnd := DllCall("GetParent", "Ptr", hwnd, "Ptr")
+        Subclass.Install(_DarkToolbar.Commands, parentWnd, ObjBindMethod(this, "CommandProc", parentWnd))
+        ; Under a high-contrast stand-down Apply never ran; the bookkeeping
+        ; above still has to be reclaimed with the window.
+        Subclass.InstallProc(this, hwnd)
+        fixedHeight := RegExMatch(options, "i)(?<!\S)h\d")
+        ctrl.DefineProp("AddItem", { Call: (c, text, callback := 0, icon := 0, opts := "") => _DarkToolbar.AddItem(c, text, callback, icon, opts, fixedHeight) })
+        ctrl.DefineProp("AddSep", { Call: (c) => _DarkToolbar._Insert(c.Hwnd, 0, 0x1, 0x4, "", DarkTheme.Scale(9, c.Hwnd)) })
+        ctrl.DefineProp("SetItemEnabled", { Call: (c, id, on := true) => SendMessage(0x0401, id, !!on, c.Hwnd) })  ; TB_ENABLEBUTTON
+        ctrl.DefineProp("SetItemChecked", { Call: (c, id, on := true) => SendMessage(0x0402, id, !!on, c.Hwnd) })  ; TB_CHECKBUTTON
+        ctrl.DefineProp("IsItemChecked", { Call: (c, id) => SendMessage(0x040A, id, 0, c.Hwnd) })                 ; TB_ISBUTTONCHECKED
+        return ctrl
+    }
+
+    /**
+     * Appends a button and returns its command id.
+     * @param {Gui.Control} ctrl - The toolbar
+     * @param {String} text - Label; becomes the tooltip with "IconOnly"
+     * @param {Func} [callback] - `callback(toolbar, id)`
+     * @param {*} [icon] - HICON, image path or "file.dll,index"
+     * @param {String} [opts] - Any of: IconOnly Check Checked Disabled
+     */
+    static AddItem(ctrl, text, callback := 0, icon := 0, opts := "", fixedHeight := false) {
+        static BTNS_CHECK := 0x2, BTNS_SHOWTEXT := 0x40
+        static TBSTATE_CHECKED := 0x1, TBSTATE_ENABLED := 0x4
+        static TB_GETITEMRECT := 0x041D, TB_BUTTONCOUNT := 0x0418
+        static SWP_NOMOVE := 0x2, SWP_NOZORDER := 0x4, SWP_NOACTIVATE := 0x10
+        hwnd := ctrl.Hwnd
+        has(word) => RegExMatch(opts, "i)(?<!\S)" word "(?!\S)")
+        style := (has("IconOnly") ? 0 : BTNS_SHOWTEXT) | (has("Check(ed)?") ? BTNS_CHECK : 0)
+        state := (has("Disabled") ? 0 : TBSTATE_ENABLED) | (has("Checked") ? TBSTATE_CHECKED : 0)
+        id := this._callbacks[hwnd].Count + 1
+        this._callbacks[hwnd][id] := callback
+        this._Insert(hwnd, id, style, state, text, this._AddImage(hwnd, icon))
+        this._FitItem(hwnd, id)
+        if !fixedHeight {
+            rc := DM_RECT(), rcWin := DM_RECT()
+            SendMessage(TB_GETITEMRECT, SendMessage(TB_BUTTONCOUNT, 0, 0, hwnd) - 1, rc.Ptr, hwnd)
+            DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", rcWin)
+            DllCall("SetWindowPos", "Ptr", hwnd, "Ptr", 0, "Int", 0, "Int", 0, "Int", rcWin.right - rcWin.left,
+                "Int", rc.bottom + rc.top, "UInt", SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+        }
+        return id
+    }
+
+    static _Insert(hwnd, id, style, state, text, image) {
+        static TB_ADDBUTTONSW := 0x0444, TB_AUTOSIZE := 0x0421
+        btn := DM_TBBUTTON()
+        btn.iBitmap := image, btn.idCommand := id
+        btn.fsState := state, btn.fsStyle := style
+        ; A pointer is accepted in place of a string-pool index; the control copies it.
+        if text != ""
+            btn.iString := StrPtr(text)
+        SendMessage(TB_ADDBUTTONSW, 1, btn.Ptr, hwnd)
+        SendMessage(TB_AUTOSIZE, 0, 0, hwnd)
+    }
+
+    /** Sets a button's width from the content PaintItem draws, so the padding
+     *  does not depend on the comctl32 version's own autosize rules. */
+    static _FitItem(hwnd, id) {
+        static TB_SETBUTTONINFOW := 0x0440, TBIF_SIZE := 0x40, WM_GETFONT := 0x0031
+        hdc := DllCall("GetDC", "Ptr", hwnd, "Ptr")
+        hFont := SendMessage(WM_GETFONT, 0, 0, hwnd)
+        oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+        item := this._Content(hwnd, hdc, id)
+        if oldFont
+            DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+        DllCall("ReleaseDC", "Ptr", hwnd, "Ptr", hdc, "Int")
+        info := DM_TBBUTTONINFOW()
+        info.cbSize := info.Size, info.dwMask := TBIF_SIZE
+        info.cx := item.iconW + item.gap + item.textW + DarkTheme.Scale(item.text = "" ? 12 : 16, hwnd)
+        SendMessage(TB_SETBUTTONINFOW, id, info.Ptr, hwnd)
+    }
+
+    /** What a button shows and how big it is: { btn, text, textW, textH, images, iconW, iconH, gap, beside }.
+     *  The font must already be selected into hdc. */
+    static _Content(hwnd, hdc, id) {
+        static TB_GETBUTTON := 0x0417, TB_COMMANDTOINDEX := 0x0419, TB_GETIMAGELIST := 0x0431
+        static TB_GETBUTTONTEXTW := 0x044B, TB_GETEXTENDEDSTYLE := 0x0455
+        static MIXEDBUTTONS := 0x8, TBSTYLE_LIST := 0x1000, BTNS_SHOWTEXT := 0x40
+        btn := DM_TBBUTTON()
+        SendMessage(TB_GETBUTTON, SendMessage(TB_COMMANDTOINDEX, id, 0, hwnd), btn.Ptr, hwnd)
+        beside := (DllCall("GetWindowLongPtr", "Ptr", hwnd, "Int", -16, "Ptr") & TBSTYLE_LIST) != 0
+        ; MIXEDBUTTONS hides the text of a TBSTYLE_LIST button without
+        ; BTNS_SHOWTEXT; the control shows it as the tooltip instead.
+        hidden := beside && SendMessage(TB_GETEXTENDEDSTYLE, 0, 0, hwnd) & MIXEDBUTTONS && !(btn.fsStyle & BTNS_SHOWTEXT)
+        text := ""
+        len := SendMessage(TB_GETBUTTONTEXTW, id, 0, hwnd) << 32 >> 32
+        if len > 0 && !hidden {
+            buf := Buffer((len + 1) * 2, 0)
+            SendMessage(TB_GETBUTTONTEXTW, id, buf.Ptr, hwnd)
+            text := StrGet(buf)
+        }
+        images := btn.iBitmap >= 0 ? SendMessage(TB_GETIMAGELIST, 0, 0, hwnd) : 0
+        iconW := iconH := 0
+        if images
+            DllCall("comctl32\ImageList_GetIconSize", "Ptr", images, "Int*", &iconW, "Int*", &iconH)
+        sz := DM_SIZE()
+        shown := StrReplace(text, "&")
+        if shown != ""
+            DllCall("GetTextExtentPoint32W", "Ptr", hdc, "Str", shown, "Int", StrLen(shown), "Ptr", sz)
+        return {
+            btn: btn, text: text, textW: sz.cx, textH: sz.cy, images: images, iconW: iconW, iconH: iconH,
+            gap: iconW && text != "" ? DarkTheme.Scale(beside ? 6 : 2, hwnd) : 0, beside: beside
+        }
+    }
+
+    /** Adds an icon to the toolbar's image list; returns its index, or I_IMAGENONE. */
+    static _AddImage(hwnd, icon) {
+        static I_IMAGENONE := -2, TB_SETIMAGELIST := 0x0430
+        static ILC_COLOR32 := 0x20, ILC_MASK := 0x1
+        size := DarkTheme.Scale(16, hwnd)
+        hIcon := _DarkButton._ResolveIcon(icon, &owned, size)
+        if !hIcon
+            return I_IMAGENONE
+        if !this._imageLists.Has(hwnd) {
+            this._imageLists[hwnd] := DllCall("comctl32\ImageList_Create", "Int", size, "Int", size,
+                "UInt", ILC_COLOR32 | ILC_MASK, "Int", 8, "Int", 8, "Ptr")
+            SendMessage(TB_SETIMAGELIST, 0, this._imageLists[hwnd], hwnd)
+        }
+        index := DllCall("comctl32\ImageList_ReplaceIcon", "Ptr", this._imageLists[hwnd], "Int", -1, "Ptr", hIcon, "Int")
+        if owned
+            DllCall("DestroyIcon", "Ptr", hIcon)
+        return index < 0 ? I_IMAGENONE : index
+    }
+
+    /** Button struct size, and per-button text/tooltip behaviour. Both are no-ops when repeated. */
+    static _Setup(hwnd) {
+        static TB_BUTTONSTRUCTSIZE := 0x041E, TB_SETEXTENDEDSTYLE := 0x0454
+        static MIXEDBUTTONS := 0x8, DOUBLEBUFFER := 0x80
+        SendMessage(TB_BUTTONSTRUCTSIZE, DM_TBBUTTON().Size, 0, hwnd)
+        SendMessage(TB_SETEXTENDEDSTYLE, MIXEDBUTTONS | DOUBLEBUFFER, MIXEDBUTTONS | DOUBLEBUFFER, hwnd)
+    }
+
+    static Apply(owner, ctrl, options := "", content?) {
+        static TB_SETEXTENDEDSTYLE := 0x0454, DOUBLEBUFFER := 0x80
+        DarkTheme.AllowDarkMode(ctrl.Hwnd)
+        SendMessage(TB_SETEXTENDEDSTYLE, DOUBLEBUFFER, DOUBLEBUFFER, ctrl)
+        Subclass.InstallProc(this, ctrl.Hwnd)
+        DarkWindowProc.RegisterChild(ctrl.Hwnd, this)
+        DarkWindowProc.EnsureParentRelay(ctrl)
+        DllCall("InvalidateRect", "Ptr", ctrl.Hwnd, "Ptr", 0, "Int", 1, "Void")
+    }
+
+    /** Hands painting back to Windows. The subclass stays for its own
+     *  bookkeeping until the window dies; it only forwards from here on. */
+    static Remove(hwnd) {
+        DarkWindowProc.UnregisterChild(hwnd)
+        if !this._callbacks.Has(hwnd)
+            Subclass.Uninstall(this, hwnd)
+    }
+
+    static OnDestroyed(hwnd) {
+        DarkWindowProc.UnregisterChild(hwnd)
+        if this._callbacks.Has(hwnd)
+            this._callbacks.Delete(hwnd)
+        if this._imageLists.Has(hwnd)
+            DllCall("comctl32\ImageList_Destroy", "Ptr", this._imageLists.Delete(hwnd))
+    }
+
+    static Proc(targetHwnd, hwnd, msg, wParam, lParam) {
+        static WM_ERASEBKGND := 0x0014, WM_SETFONT := 0x0030
+        if msg = WM_SETFONT && this._callbacks.Has(targetHwnd) {
+            result := Subclass.Forward(hwnd, msg, wParam, lParam)
+            for id in this._callbacks[targetHwnd]
+                this._FitItem(targetHwnd, id)
+            return result
+        }
+        if msg = WM_ERASEBKGND && DarkWindowProc.ChildOf(targetHwnd) {
+            rc := DM_RECT()
+            DllCall("GetClientRect", "Ptr", targetHwnd, "Ptr", rc)
+            DllCall("FillRect", "Ptr", wParam, "Ptr", rc, "Ptr", DarkTheme.GetBrush("Header"))
+            return 1
+        }
+        return Subclass.Forward(hwnd, msg, wParam, lParam)
+    }
+
+    /** WM_COMMAND on the toolbar's parent. The callback runs from a one-shot
+     *  timer, after the toolbar has finished its own mouse handling. */
+    static CommandProc(targetHwnd, hwnd, msg, wParam, lParam) {
+        static WM_COMMAND := 0x0111
+        if msg = WM_COMMAND && this._callbacks.Has(lParam) {
+            id := wParam & 0xFFFF
+            callback := this._callbacks[lParam].Get(id, 0)
+            ctrl := GuiCtrlFromHwnd(lParam) ?? 0
+            if callback && ctrl
+                SetTimer(ObjBindMethod(callback, , ctrl, id), -1)
+            return 0
+        }
+        return Subclass.Forward(hwnd, msg, wParam, lParam)
+    }
+
+    static OnNotify(nm, lParam, &handled) {
+        static NM_CUSTOMDRAW := -12
+        static CDDS_PREPAINT := 0x1, CDDS_POSTPAINT := 0x2, CDDS_ITEMPREPAINT := 0x10001
+        static CDRF_DODEFAULT := 0x0, CDRF_SKIPDEFAULT := 0x4, CDRF_NOTIFYPOSTPAINT := 0x10, CDRF_NOTIFYITEMDRAW := 0x20
+        handled := nm.code = NM_CUSTOMDRAW
+        if !handled
+            return 0
+        draw := DM_NMCUSTOMDRAW.At(lParam)
+        switch draw.dwDrawStage {
+            case CDDS_PREPAINT:
+                rc := DM_RECT()
+                DllCall("GetClientRect", "Ptr", nm.hwndFrom, "Ptr", rc)
+                DllCall("FillRect", "Ptr", draw.hdc, "Ptr", rc, "Ptr", DarkTheme.GetBrush("Header"))
+                return CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT
+            case CDDS_ITEMPREPAINT:
+                this.PaintItem(nm.hwndFrom, draw)
+                return CDRF_SKIPDEFAULT
+            case CDDS_POSTPAINT:
+                ; Separators do not reliably get an item stage; whatever the
+                ; control drew for them is covered here.
+                this.PaintSeparators(nm.hwndFrom, draw.hdc)
+        }
+        return CDRF_DODEFAULT
+    }
+
+    static PaintSeparators(hwnd, hdc) {
+        static TB_BUTTONCOUNT := 0x0418, TB_GETBUTTON := 0x0417, TB_GETITEMRECT := 0x041D, BTNS_SEP := 0x1
+        btn := DM_TBBUTTON(), rc := DM_RECT()
+        loop SendMessage(TB_BUTTONCOUNT, 0, 0, hwnd) {
+            SendMessage(TB_GETBUTTON, A_Index - 1, btn.Ptr, hwnd)
+            if !(btn.fsStyle & BTNS_SEP) || !SendMessage(TB_GETITEMRECT, A_Index - 1, rc.Ptr, hwnd)
+                continue
+            DllCall("FillRect", "Ptr", hdc, "Ptr", rc, "Ptr", DarkTheme.GetBrush("Header"))
+            x := (rc.left + rc.right) // 2, inset := (rc.bottom - rc.top) // 5
+            line := _DarkButton._MakeRect(x, rc.top + inset, x + 1, rc.bottom - inset)
+            DllCall("FillRect", "Ptr", hdc, "Ptr", line, "Ptr", DarkTheme.GetBrush("Border"))
+        }
+    }
+
+    static PaintItem(hwnd, draw) {
+        static WM_GETFONT := 0x0031
+        static CDIS_SELECTED := 0x1, CDIS_DISABLED := 0x4, CDIS_CHECKED := 0x8, CDIS_HOT := 0x40
+        static BTNS_SEP := 0x1, BTNS_DROPDOWN := 0x8, BTNS_WHOLEDROPDOWN := 0x80
+        static DT_CENTER := 0x1, DT_VCENTER := 0x4, DT_SINGLELINE := 0x20, DT_NOCLIP := 0x100
+        static CLR_NONE := 0xFFFFFFFF, ILD_NORMAL := 0x0, ILD_BLEND50 := 0x4
+        hdc := draw.hdc, rc := draw.rc, state := draw.uItemState
+        hFont := SendMessage(WM_GETFONT, 0, 0, hwnd)
+        oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+        item := this._Content(hwnd, hdc, draw.dwItemSpec)
+        btn := item.btn
+        if !(btn.fsStyle & BTNS_SEP) {
+            w := rc.right - rc.left, h := rc.bottom - rc.top
+            disabled := state & CDIS_DISABLED
+            fill := (state & CDIS_SELECTED) ? "ControlsActive"
+                : (state & CDIS_HOT) ? "ControlsHover"
+                : (state & CDIS_CHECKED) ? "ControlsActive" : ""
+            if fill != "" && !disabled
+                DarkTheme.GdipRoundFill(hdc, rc.left + 1, rc.top + 1, w - 2, h - 2, DarkTheme.Scale(4, hwnd),
+                    DarkTheme.Colors[fill], (state & CDIS_CHECKED) ? DarkTheme.Colors["Accent"] : -1)
+            if btn.fsStyle & (BTNS_DROPDOWN | BTNS_WHOLEDROPDOWN) {
+                arrow := DarkTheme.Scale(14, hwnd)
+                DarkTheme.PaintChevron(hdc, rc.right - arrow // 2 - 2, rc.top + h // 2, DarkTheme.Scale(3, hwnd),
+                    DarkTheme.Scale(2, hwnd), DarkTheme.Colors[disabled ? "DisabledText" : "Font"], , 1)
+                w -= arrow
+            }
+            ; Icon beside the text (TBSTYLE_LIST) or above it, the pair centred.
+            if item.beside {
+                iconX := rc.left + (w - item.iconW - item.gap - item.textW) // 2
+                iconY := rc.top + (h - item.iconH) // 2
+                textX := iconX + item.iconW + item.gap
+                textRc := _DarkButton._MakeRect(textX, rc.top, textX + item.textW, rc.bottom)
+            } else {
+                iconX := rc.left + (w - item.iconW) // 2
+                iconY := rc.top + (h - item.iconH - item.gap - item.textH) // 2
+                textY := iconY + item.iconH + item.gap
+                textRc := _DarkButton._MakeRect(rc.left, textY, rc.left + w, textY + item.textH)
+            }
+            if item.images
+                DllCall("comctl32\ImageList_DrawEx", "Ptr", item.images, "Int", btn.iBitmap & 0xFFFF, "Ptr", hdc,
+                    "Int", iconX, "Int", iconY, "Int", 0, "Int", 0, "UInt", CLR_NONE,
+                    "UInt", DarkTheme.RGBtoBGR(DarkTheme.Colors["Header"]), "UInt", disabled ? ILD_BLEND50 : ILD_NORMAL)
+            if item.text != ""
+                _DarkButton._DrawText(hwnd, hdc, item.text, textRc, DarkTheme.Colors[disabled ? "DisabledText" : "Font"],
+                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP)
+        }
+        if oldFont
+            DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+    }
+}
+
+/**
+ * Dark rebar (ReBarWindow32): draggable bands that host other controls.
+ *
+ *     rb := app.AddReBar("x0 y0 w560")
+ *     rb.AddBand(toolbar)
+ *     rb.AddBand(searchEdit, "Find", 220)
+ *     rb.AddBand(combo, , , "Break")     ; starts a new row
+ *
+ * The bar draws only its background, grippers and band captions, so WM_PAINT
+ * is taken over whole. Its bands' children become its child windows, and their
+ * WM_CTLCOLOR / WM_NOTIFY / WM_DRAWITEM is answered the way the frame would.
+ */
+class _DarkReBar {
+
+    static Create(owner, options := "") {
+        static STYLES := 0x200 | 0x40 | 0x8          ; RBS_VARHEIGHT | CCS_NODIVIDER | CCS_NOPARENTALIGN
+            | 0x2000000 | 0x4000000                  ; WS_CLIPCHILDREN | WS_CLIPSIBLINGS
+        _DarkCommonControls.Ensure()
+        ctrl := DarkGui._AddStyled(owner, "Custom", "ClassReBarWindow32 -Tabstop +E0x10000 +" STYLES " " options)  ; WS_EX_CONTROLPARENT: Tab reaches the hosted controls
+        ctrl.DefineProp("AddBand", { Call: (rb, child, text := "", width := 0, opts := "") => _DarkReBar.AddBand(rb, child, text, width, opts) })
+        ctrl.DefineProp("BarHeight", { Get: (rb) => SendMessage(0x041B, 0, 0, rb.Hwnd) })  ; RB_GETBARHEIGHT, pixels
+        return ctrl
+    }
+
+    /**
+     * Appends a band.
+     * @param {Gui.Control} rb - The rebar
+     * @param {Gui.Control} child - Control to host; it is moved into the bar
+     * @param {String} [text] - Caption shown before the control
+     * @param {Integer} [width] - Initial band width; 0 fits the child
+     * @param {String} [opts] - Any of: Break (new row) NoGrip Fixed
+     */
+    static AddBand(rb, child, text := "", width := 0, opts := "") {
+        static RB_INSERTBANDW := 0x040A, TB_GETMAXSIZE := 0x0453
+        static RBBIM_STYLE := 0x1, RBBIM_TEXT := 0x4, RBBIM_CHILD := 0x10, RBBIM_CHILDSIZE := 0x20, RBBIM_SIZE := 0x40
+        static RBBS_BREAK := 0x1, RBBS_FIXEDSIZE := 0x2, RBBS_NOGRIPPER := 0x100, RBBS_GRIPPERALWAYS := 0x80
+        has(word) => RegExMatch(opts, "i)(?<!\S)" word "(?!\S)")
+        rc := DM_RECT(), sz := DM_SIZE()
+        DllCall("GetWindowRect", "Ptr", child.Hwnd, "Ptr", rc)
+        childW := rc.right - rc.left, childH := rc.bottom - rc.top
+        if WinGetClass(child.Hwnd) = "ToolbarWindow32" && SendMessage(TB_GETMAXSIZE, 0, sz.Ptr, child.Hwnd)
+            childW := sz.cx
+        band := DM_REBARBANDINFOW()
+        band.cbSize := band.Size
+        band.fMask := RBBIM_STYLE | RBBIM_CHILD | RBBIM_CHILDSIZE | RBBIM_SIZE | (text != "" ? RBBIM_TEXT : 0)
+        band.fStyle := (has("Break") ? RBBS_BREAK : 0) | (has("Fixed") ? RBBS_FIXEDSIZE : 0)
+            | (has("NoGrip") || has("Fixed") ? RBBS_NOGRIPPER : RBBS_GRIPPERALWAYS)
+        if text != ""
+            band.lpText := StrPtr(text)
+        band.hwndChild := child.Hwnd
+        band.cxMinChild := Min(childW, DarkTheme.Scale(40, rb.Hwnd))
+        band.cyMinChild := childH
+        band.cx := width ? DarkTheme.Scale(width, rb.Hwnd) : childW + DarkTheme.Scale(24, rb.Hwnd)
+        if !SendMessage(RB_INSERTBANDW, -1, band.Ptr, rb.Hwnd)
+            throw Error("The rebar did not accept the band", -2, text)
+    }
+
+    static Apply(owner, ctrl, options := "", content?) {
+        DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", "", "Str", "")
+        DarkTheme.RemoveBorder(ctrl.Hwnd)
+        this.Refresh(ctrl)
+        Subclass.InstallProc(this, ctrl.Hwnd)
+    }
+
+    static Remove(hwnd) => Subclass.Uninstall(this, hwnd)
+
+    /** The stored colours still reach children that ask the bar for its background. */
+    static Refresh(ctrl) {
+        static RB_SETBKCOLOR := 0x0413, RB_SETTEXTCOLOR := 0x0415
+        SendMessage(RB_SETBKCOLOR, 0, DarkTheme.RGBtoBGR(DarkTheme.Colors["Header"]), ctrl)
+        SendMessage(RB_SETTEXTCOLOR, 0, DarkTheme.RGBtoBGR(DarkTheme.Colors["Font"]), ctrl)
+        DllCall("InvalidateRect", "Ptr", ctrl.Hwnd, "Ptr", 0, "Int", 1, "Void")
+    }
+
+    static Proc(targetHwnd, hwnd, msg, wParam, lParam) {
+        static WM_PAINT := 0x000F, WM_ERASEBKGND := 0x0014, WM_NOTIFY := 0x004E, WM_DRAWITEM := 0x002B
+        static WM_CTLCOLOREDIT := 0x0133, WM_CTLCOLORLISTBOX := 0x0134, WM_CTLCOLORBTN := 0x0135, WM_CTLCOLORSTATIC := 0x0138
+        switch msg {
+            case WM_ERASEBKGND:
+                return 1
+            case WM_PAINT:
+                this.Paint(targetHwnd)
+                return 0
+            case WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_NOTIFY, WM_DRAWITEM:
+                ; Falls through to Subclass.Forward for anything it does not answer.
+                return DarkWindowProc.Proc(targetHwnd, hwnd, msg, wParam, lParam)
+        }
+        return Subclass.Forward(hwnd, msg, wParam, lParam)
+    }
+
+    static Paint(hwnd) {
+        static RB_GETBANDCOUNT := 0x040C, RB_GETBANDINFOW := 0x041C, RB_GETRECT := 0x0409, WM_GETFONT := 0x0031
+        static RBBIM_STYLE := 0x1, RBBIM_TEXT := 0x4, RBBIM_HEADERSIZE := 0x800
+        static RBBS_FIXEDSIZE := 0x2, RBBS_HIDDEN := 0x8, RBBS_GRIPPERALWAYS := 0x80, RBBS_NOGRIPPER := 0x100
+        static DT_VCENTER := 0x4, DT_SINGLELINE := 0x20, DT_NOPREFIX := 0x800
+        ps := DM_PAINTSTRUCT(), rc := DM_RECT()
+        hdc := DllCall("BeginPaint", "Ptr", hwnd, "Ptr", ps, "Ptr")
+        DllCall("GetClientRect", "Ptr", hwnd, "Ptr", rc)
+        DllCall("FillRect", "Ptr", hdc, "Ptr", rc, "Ptr", DarkTheme.GetBrush("Header"))
+        bottomLine := _DarkButton._MakeRect(0, rc.bottom - 1, rc.right, rc.bottom)
+        DllCall("FillRect", "Ptr", hdc, "Ptr", bottomLine, "Ptr", DarkTheme.GetBrush("Border"))
+        hFont := SendMessage(WM_GETFONT, 0, 0, hwnd)
+        oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+        textBuf := Buffer(512, 0)
+        count := SendMessage(RB_GETBANDCOUNT, 0, 0, hwnd)
+        loop count {
+            band := DM_REBARBANDINFOW()
+            band.cbSize := band.Size
+            band.fMask := RBBIM_STYLE | RBBIM_TEXT | RBBIM_HEADERSIZE
+            NumPut("UShort", 0, textBuf)
+            band.lpText := textBuf.Ptr, band.cch := 255
+            if !SendMessage(RB_GETBANDINFOW, A_Index - 1, band.Ptr, hwnd) || band.fStyle & RBBS_HIDDEN
+                continue
+            SendMessage(RB_GETRECT, A_Index - 1, rc.Ptr, hwnd)
+            x := rc.left + DarkTheme.Scale(3, hwnd)
+            if band.fStyle & RBBS_GRIPPERALWAYS || (count > 1 && !(band.fStyle & (RBBS_NOGRIPPER | RBBS_FIXEDSIZE))) {
+                inset := (rc.bottom - rc.top) // 5
+                grip := _DarkButton._MakeRect(x, rc.top + inset, x + DarkTheme.Scale(2, hwnd), rc.bottom - inset)
+                DllCall("FillRect", "Ptr", hdc, "Ptr", grip, "Ptr", DarkTheme.GetBrush("ScrollThumb"))
+                x += DarkTheme.Scale(6, hwnd)
+            }
+            text := StrGet(textBuf)
+            if text != "" {
+                textRc := _DarkButton._MakeRect(x, rc.top, rc.left + band.cxHeader, rc.bottom)
+                _DarkButton._DrawText(hwnd, hdc, text, textRc, DarkTheme.Colors["Font"], DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX)
+            }
+        }
+        if oldFont
+            DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+        DllCall("EndPaint", "Ptr", hwnd, "Ptr", ps)
+    }
+}
+
+/**
+ * Dark Rich Edit (RICHEDIT50W from Msftedit.dll).
+ *
+ *     re := app.AddRichEdit("x16 y16 w400 h200", "Plain or formatted text")
+ *
+ * A Rich Edit ignores WM_CTLCOLOR and stores its colours, per run of text. On a
+ * palette swap only the runs still in the previous Font colour (or in the
+ * system "automatic" colour, black on dark) move to the new one; text the
+ * script coloured itself keeps its colour.
+ *
+ * An app that registers its own handler for this class replaces this one:
+ * `DarkGui.Register("Custom", MyRichEdit, "RICHEDIT50W")`.
+ */
+class _DarkRichEdit {
+    /** @type {Map} hwnd -> Font colour (0xRRGGBB) last written into the text */
+    static _fontColor := Map()
+
+    static Create(owner, options := "", text := "") {
+        static STYLES := 0x4 | 0x40 | 0x100 | 0x1000 | 0x200000  ; ES_MULTILINE | AUTOVSCROLL | NOHIDESEL | WANTRETURN | WS_VSCROLL
+        static loaded := DllCall("LoadLibrary", "Str", "Msftedit.dll", "Ptr")
+        if !loaded
+            throw OSError(, -2, "Msftedit.dll")
+        return DarkGui._AddStyled(owner, "Custom", "ClassRICHEDIT50W +" STYLES " " options, text)
+    }
+
+    static Apply(owner, ctrl, options := "", content?) {
+        DarkTheme.AllowDarkMode(ctrl.Hwnd)
+        DllCall("uxtheme\SetWindowTheme", "Ptr", ctrl.Hwnd, "Str", "DarkMode_Explorer", "Ptr", 0)
+        DarkTheme.RemoveBorder(ctrl.Hwnd)
+        Subclass.InstallProc(this, ctrl.Hwnd)
+        this.Refresh(ctrl)
+    }
+
+    static Remove(hwnd) {
+        Subclass.Uninstall(this, hwnd)
+        this.OnDestroyed(hwnd)
+    }
+
+    static OnDestroyed(hwnd) {
+        if this._fontColor.Has(hwnd)
+            this._fontColor.Delete(hwnd)
+    }
+
+    static Proc(targetHwnd, hwnd, msg, wParam, lParam) {
+        static WM_ENABLE := 0x000A
+        result := Subclass.Forward(hwnd, msg, wParam, lParam)
+        if msg = WM_ENABLE
+            this._PushBackground(targetHwnd)
+        return result
+    }
+
+    static _PushBackground(hwnd) {
+        static EM_SETBKGNDCOLOR := 0x0443
+        key := DllCall("IsWindowEnabled", "Ptr", hwnd) ? "Controls" : "DisabledBg"
+        SendMessage(EM_SETBKGNDCOLOR, 0, DarkTheme.RGBtoBGR(DarkTheme.Colors[key]), hwnd)
+    }
+
+    static Refresh(ctrl) {
+        static SCF_DEFAULT := 0
+        hwnd := ctrl.Hwnd
+        this._PushBackground(hwnd)
+        newColor := DarkTheme.Colors["Font"]
+        oldColor := this._fontColor.Get(hwnd, -1)
+        if newColor = oldColor
+            return
+        this._fontColor[hwnd] := newColor
+        this._SetColor(hwnd, SCF_DEFAULT, newColor)
+        this._RecolorText(hwnd, oldColor, newColor)
+    }
+
+    static _SetColor(hwnd, scope, rgb) {
+        static EM_SETCHARFORMAT := 0x0444, CFM_COLOR := 0x40000000
+        cf := DM_CHARFORMATW()
+        cf.cbSize := cf.Size, cf.dwMask := CFM_COLOR
+        cf.crTextColor := DarkTheme.RGBtoBGR(rgb)
+        SendMessage(EM_SETCHARFORMAT, scope, cf.Ptr, hwnd)
+    }
+
+    /** Recolours the text without touching selection, scroll position, the
+     *  modified flag, the undo history or the script's change events. */
+    static _RecolorText(hwnd, oldColor, newColor) {
+        static EM_EXGETSEL := 0x0434, EM_EXSETSEL := 0x0437, EM_SETEVENTMASK := 0x0445
+        static EM_GETSCROLLPOS := 0x04DD, EM_SETSCROLLPOS := 0x04DE
+        static EM_GETMODIFY := 0x00B8, EM_SETMODIFY := 0x00B9, WM_SETREDRAW := 0x000B
+        static tomSuspend := -9999995, tomResume := -9999994
+        keep := DM_CHARRANGE(), all := DM_CHARRANGE(), scroll := DM_POINT()
+        modified := SendMessage(EM_GETMODIFY, 0, 0, hwnd)
+        mask := SendMessage(EM_SETEVENTMASK, 0, 0, hwnd)
+        SendMessage(EM_EXGETSEL, 0, keep.Ptr, hwnd)
+        SendMessage(EM_GETSCROLLPOS, 0, scroll.Ptr, hwnd)
+        SendMessage(WM_SETREDRAW, 0, 0, hwnd)
+        doc := this._TextDocument(hwnd)
+        if doc
+            try doc.Undo(tomSuspend)
+        try {
+            all.cpMin := 0, all.cpMax := -1
+            SendMessage(EM_EXSETSEL, 0, all.Ptr, hwnd)
+            SendMessage(EM_EXGETSEL, 0, all.Ptr, hwnd)
+            this._RecolorRange(hwnd, all.cpMin, all.cpMax, oldColor, newColor)
+        } finally {
+            if doc
+                try doc.Undo(tomResume)
+            SendMessage(EM_EXSETSEL, 0, keep.Ptr, hwnd)
+            SendMessage(EM_SETSCROLLPOS, 0, scroll.Ptr, hwnd)
+            SendMessage(WM_SETREDRAW, 1, 0, hwnd)
+            SendMessage(EM_SETEVENTMASK, 0, mask, hwnd)
+            SendMessage(EM_SETMODIFY, modified, 0, hwnd)
+            DllCall("InvalidateRect", "Ptr", hwnd, "Ptr", 0, "Int", 1, "Void")
+        }
+    }
+
+    /** Halves a range until its colour is uniform, so the cost follows the
+     *  number of colour changes rather than the length of the text. */
+    static _RecolorRange(hwnd, first, last, oldColor, newColor) {
+        static EM_EXSETSEL := 0x0437, EM_GETCHARFORMAT := 0x043A
+        static SCF_SELECTION := 1, CFM_COLOR := 0x40000000, CFE_AUTOCOLOR := 0x40000000
+        if first >= last
+            return
+        range := DM_CHARRANGE()
+        range.cpMin := first, range.cpMax := last
+        SendMessage(EM_EXSETSEL, 0, range.Ptr, hwnd)
+        cf := DM_CHARFORMATW()
+        cf.cbSize := cf.Size
+        SendMessage(EM_GETCHARFORMAT, SCF_SELECTION, cf.Ptr, hwnd)
+        if cf.dwMask & CFM_COLOR {
+            if cf.dwEffects & CFE_AUTOCOLOR || DarkTheme.BGRtoRGB(cf.crTextColor) = oldColor
+                this._SetColor(hwnd, SCF_SELECTION, newColor)
+        } else if last - first > 1 {
+            middle := (first + last) // 2
+            this._RecolorRange(hwnd, first, middle, oldColor, newColor)
+            this._RecolorRange(hwnd, middle, last, oldColor, newColor)
+        }
+    }
+
+    /** The control's ITextDocument, or 0. Only used to pause the undo history. */
+    static _TextDocument(hwnd) {
+        static EM_GETOLEINTERFACE := 0x043C, IID_ITextDocument := "{8CC497C0-A1DF-11CE-8098-00AA0047BE5D}"
+        pOle := Buffer(A_PtrSize, 0)
+        if !SendMessage(EM_GETOLEINTERFACE, 0, pOle.Ptr, hwnd)
+            return 0
+        ole := NumGet(pOle, "Ptr")
+        try {
+            found := ComObjQuery(ole, IID_ITextDocument)
+            ObjAddRef(found.Ptr)   ; ComObjFromPtr takes over one reference
+            return ComObjFromPtr(found.Ptr)
+        } catch Error {
+            return 0
+        } finally {
+            ObjRelease(ole)
+        }
+    }
+}
+
 /**
  * Internal palette-change subscriber. SetPalette/ApplyPreset rebuild brushes
  * and repaint, but colors a control STORES — sent once via LVM_/TVM_/PBM_
@@ -7052,23 +8142,20 @@ class DarkWindowProc {
                     return reply
 
             case WM_DPICHANGED:
-                ; Per-monitor DPI move: honor the OS-suggested rect (required for
-                ; a clean transition), repaint, and hand control repositioning to
-                ; the app via DarkGui.OnDpiChanged. Only fires when the process
-                ; is per-monitor DPI aware; otherwise this case is dormant.
-                static SWP_NOZORDER := 0x4, SWP_NOACTIVATE := 0x10
+                ; Per-monitor DPI move. AHK moves the window to the OS-suggested
+                ; rect and rescales the controls, fonts and ListView columns
+                ; itself (Gui option DPIResize), so it goes first; answering the
+                ; message here instead left every control at its old size. The
+                ; app's DarkGui.OnDpiChanged callback then sees the new layout.
                 static RDW_FLAGS := 0x1 | 0x4 | 0x80 | 0x100  ; INVALIDATE | ERASE | ALLCHILDREN | UPDATENOW
                 rcNew := DM_RECT.At(lParam)
-                DllCall("SetWindowPos", "Ptr", targetHwnd, "Ptr", 0,
-                    "Int", rcNew.left, "Int", rcNew.top,
-                    "Int", rcNew.right - rcNew.left, "Int", rcNew.bottom - rcNew.top,
-                    "UInt", SWP_NOZORDER | SWP_NOACTIVATE, "Void")
+                result := Subclass.Forward(hwnd, msg, wParam, lParam)
                 if DarkGui.DpiChangedCallbacks.Has(targetHwnd) {
                     cb := DarkGui.DpiChangedCallbacks[targetHwnd]
                     cb(targetHwnd, wParam & 0xFFFF, rcNew)
                 }
                 DllCall("RedrawWindow", "Ptr", targetHwnd, "Ptr", 0, "Ptr", 0, "UInt", RDW_FLAGS, "Void")
-                return 0
+                return result
         }
 
         return Subclass.Forward(hwnd, msg, wParam, lParam)
@@ -7159,25 +8246,24 @@ class DarkMenuBar {
         this.layout["popupOffsetX"] := options.Get("popupOffsetX", 0)
         this.layout["popupOffsetY"] := options.Get("popupOffsetY", 0)
 
+        ; Colours not passed in follow the palette (see OnPaletteChanged). The
+        ; strips default to the window Background; pass menuBarBg / toolbarBg
+        ; for a distinct strip.
+        static PALETTE_KEYS := Map("menuBarBg", "Background", "menuBarText", "Font",
+            "menuBarHover", "ControlsActive", "menuBarActive", "Accent", "popupBg", "Header",
+            "toolbarBg", "Background", "toolbarBorder", "Border")
         this.colors := Map()
-        ; Strip fills default to the window Background: the Header default was
-        ; never rendered before the Text `Background<X>` option became real
-        ; (DarkWindowProc used to force Background on every Static), so the
-        ; look people actually saw is the window colour. Pass menuBarBg /
-        ; toolbarBg for a distinct strip.
-        this.colors["menuBarBg"] := options.Get("menuBarBg", DarkTheme.Colors["Background"])
-        this.colors["menuBarText"] := options.Get("menuBarText", DarkTheme.Colors["Font"])
-        this.colors["menuBarHover"] := options.Get("menuBarHover", DarkTheme.Colors["ControlsActive"])
-        this.colors["menuBarActive"] := options.Get("menuBarActive", DarkTheme.Colors["Accent"])
-        this.colors["popupBg"] := options.Get("popupBg", DarkTheme.Colors["Header"])
-        this.colors["toolbarBg"] := options.Get("toolbarBg", DarkTheme.Colors["Background"])
-        this.colors["toolbarBorder"] := options.Get("toolbarBorder", DarkTheme.Colors["Border"])
+        this._paletteKeys := Map()
+        for name, key in PALETTE_KEYS {
+            if !options.Has(name)
+                this._paletteKeys[name] := key
+            this.colors[name] := options.Get(name, DarkTheme.Colors[key])
+        }
 
         ; Popup background brush is owned by this menu bar, not by DarkTheme's
-        ; value cache — see ApplyDarkThemeToPopup for why. Track whether popupBg
-        ; was caller-supplied so palette swaps only retint the defaulted case.
+        ; value cache — see ApplyDarkThemeToPopup for why.
         this._popupBrush := 0
-        this._popupBgDefault := !options.Has("popupBg")
+        this._toolbarLines := []
         this._destroyed := false
 
         this.totalHeight := this.layout["showToolbar"] ?
@@ -7193,6 +8279,8 @@ class DarkMenuBar {
 
         this._onMouseMove := this.OnMouseMove.Bind(this)
         OnMessage(0x200, this._onMouseMove)
+        this._onMouseLeave := this.OnMouseLeave.Bind(this)
+        OnMessage(0x02A3, this._onMouseLeave)
         this._lastHoveredBtn := ""
 
         ; Keyboard path: Alt+mnemonic arrives as WM_SYSCHAR, F10 as
@@ -7227,7 +8315,7 @@ class DarkMenuBar {
     }
 
     CreateMenuBar() {
-        this.menuBar := this.gui.AddText("x0 y0 w800 h" . this.layout["menuBarHeight"] . " Background" . Format("{:06X}", this.colors["menuBarBg"]))
+        this.menuBar := this.gui.AddText("x0 y0 w800 h" . this.layout["menuBarHeight"] . this._Colors("menuBarBg"))
         ; Ride the strip's WM_NCDESTROY so the popups, brush and process-wide
         ; OnMessage hooks go with the window. Before this the only trigger was
         ; the 0x200 monitor's self-heal — i.e. the next mouse move anywhere in
@@ -7271,7 +8359,7 @@ class DarkMenuBar {
         ; placeholder width, set the font, then size to the *measured* text so
         ; the label fits any font size / non-ASCII name — the old StrLen*7 guess
         ; clipped wide glyphs and over-padded narrow ones.
-        menuLabel := this.gui.AddText("x" . this.menuBarStartX . " y0 w10 h" . this.layout["menuBarHeight"] . " +0x200 Center BackgroundTrans c" . Format("{:06X}", this.colors["menuBarText"]), menuName)
+        menuLabel := this.gui.AddText("x" . this.menuBarStartX . " y0 w10 h" . this.layout["menuBarHeight"] . " +0x200 Center" . this._Colors("menuBarBg", "menuBarText"), menuName)
         menuLabel.SetFont("s" . this.layout["menuFontSize"], "Segoe UI")
         itemWidth := this._MeasureLabelWidth(menuLabel, menuName) + this.layout["menuItemPadding"]
         menuLabel.Move(, , itemWidth)
@@ -7295,11 +8383,9 @@ class DarkMenuBar {
         this.menuItems.Push(menuItemData)
         this.popupMenus[menuName] := hPopup
 
-        ; Register both statics as child handlers so WM_CTLCOLORSTATIC returns
-        ; HOLLOW_BRUSH (preserves BackgroundTrans and the Font colour on the bar).
-        menuItemData["labelHwnd"] := menuLabel.Hwnd
+        ; The label paints the fill and the text; the hit area on top of it
+        ; must paint nothing, so it answers WM_CTLCOLORSTATIC with HOLLOW_BRUSH.
         menuItemData["hitHwnd"] := hitArea.Hwnd
-        DarkWindowProc.RegisterChild(menuLabel.Hwnd, DarkMenuBar.LabelColors)
         DarkWindowProc.RegisterChild(hitArea.Hwnd, DarkMenuBar.LabelColors)
 
         this.menuBarStartX += itemWidth + 4
@@ -7310,8 +8396,9 @@ class DarkMenuBar {
     CreateToolbar() {
         toolbarY := this.layout["menuBarHeight"]
 
-        this.toolbar := this.gui.AddText("x0 y" . toolbarY . " w800 h" . this.layout["toolbarHeight"] . " Background" . Format("{:06X}", this.colors["toolbarBg"]))
-        this.toolbarBorder := this.gui.AddText("x0 y" . (toolbarY + this.layout["toolbarHeight"]) . " w800 h1 Background" . Format("{:06X}", this.colors["toolbarBorder"]))
+        this.toolbar := this.gui.AddText("x0 y" . toolbarY . " w800 h" . this.layout["toolbarHeight"] . this._Colors("toolbarBg"))
+        this.toolbarBorder := this.gui.AddText("x0 y" . (toolbarY + this.layout["toolbarHeight"]) . " w800 h1" . this._Colors("toolbarBorder"))
+        this._toolbarLines.Push(this.toolbarBorder)
 
         this.toolbarStartX := 6
         this.toolbarY := toolbarY + Integer((this.layout["toolbarHeight"] - this.layout["toolbarIconSize"]) / 2)
@@ -7329,18 +8416,15 @@ class DarkMenuBar {
         btnY := this.toolbarY
         btnSize := this.layout["toolbarIconSize"]
 
-        btnBg := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " BackgroundTrans")
-        btnIcon := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " Center BackgroundTrans c" . Format("{:06X}", this.colors["menuBarText"]), icon)
-        btnIcon.SetFont("s10")
-
-        btnHit := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " BackgroundTrans")
-        btnHit.OnEvent("Click", (*) => (callback(), 0))
-        tipBuf := this._AddToolTip(btnHit, tooltip)
+        ; One control paints the fill and the glyph and takes the click. Three
+        ; stacked ones hid the glyph: the top one erased it on every paint.
+        btn := this.gui.AddText("x" . btnX . " y" . btnY . " w" . btnSize . " h" . btnSize . " +0x200 Center" . this._Colors("toolbarBg", "menuBarText"), icon)
+        btn.SetFont("s10")
+        btn.OnEvent("Click", (*) => (callback(), 0))
+        tipBuf := this._AddToolTip(btn, tooltip)
 
         btnData := Map()
-        btnData["bg"] := btnBg
-        btnData["icon"] := btnIcon
-        btnData["hit"] := btnHit
+        btnData["hit"] := btn
         btnData["x"] := btnX
         btnData["y"] := btnY
         btnData["tooltip"] := tooltip
@@ -7356,7 +8440,7 @@ class DarkMenuBar {
         btnY := this.toolbarY
         btnSize := this.layout["toolbarIconSize"]
 
-        this.gui.AddText("x" . btnX . " y" . (btnY + 1) . " w" . this.layout["toolbarSeparatorWidth"] . " h" . (btnSize - 2) . " Background" . Format("{:06X}", this.colors["toolbarBorder"]))
+        this._toolbarLines.Push(this.gui.AddText("x" . btnX . " y" . (btnY + 1) . " w" . this.layout["toolbarSeparatorWidth"] . " h" . (btnSize - 2) . this._Colors("toolbarBorder")))
         this.toolbarStartX += 6
     }
 
@@ -7375,6 +8459,12 @@ class DarkMenuBar {
         popupX := 0
         popupY := 0
         cur := ""
+        labelRef := "", lblHwnd := 0
+        ResetLabel() {
+            if DllCall("IsWindow", "Ptr", lblHwnd)
+                labelRef.SetBackColor(this.colors["menuBarBg"])
+            this.hoveredMenu := ""
+        }
 
         for item in this.menuItems {
             if item["popup"] = hPopup {
@@ -7385,7 +8475,7 @@ class DarkMenuBar {
                 popupX := ctrlRect.left   ; Left
                 popupY := ctrlRect.bottom  ; Bottom
 
-                item["label"].Opt("Background" . Format("{:06X}", this.colors["menuBarActive"]))
+                item["label"].SetBackColor(this.colors["menuBarActive"])
                 labelRef := item["label"]
                 lblHwnd := labelRef.Hwnd
                 ; Reset hoveredMenu too — with only the label reset, a pointer
@@ -7395,8 +8485,7 @@ class DarkMenuBar {
                 ; modal loop, so this closure is already overdue when the menu
                 ; closes and the chosen command runs FIRST — a command that
                 ; destroys the window would leave .Opt touching a dead control.
-                SetTimer(() => (DllCall("IsWindow", "Ptr", lblHwnd) ? labelRef.Opt("BackgroundTrans") : 0,
-                    this.hoveredMenu := "", 0), -200)
+                SetTimer(ResetLabel, -200)
                 break
             }
         }
@@ -7486,9 +8575,31 @@ class DarkMenuBar {
         if pt.y & 0x8000
             pt.y -= 0x10000
         DllCall("ClientToScreen", "Ptr", hwnd, "Ptr", pt.Ptr, "Void")
-        sx := pt.x
-        sy := pt.y
+        this._HoverAt(pt.x, pt.y)
+        if this.hoveredMenu = "" && this._lastHoveredBtn = ""
+            return
+        ; Ask for WM_MOUSELEAVE: a pointer that goes straight up to the title
+        ; bar sends no further move, and the highlight would stay on.
+        static TME_LEAVE := 0x2
+        tme := DM_TRACKMOUSEEVENT()
+        tme.cbSize := tme.Size
+        tme.dwFlags := TME_LEAVE
+        tme.hwndTrack := hwnd
+        DllCall("TrackMouseEvent", "Ptr", tme.Ptr, "Void")
+    }
 
+    /** WM_MOUSELEAVE: re-tests the pointer, so moving from one label to the
+     *  next (whose WM_MOUSEMOVE can arrive first) keeps the new highlight. */
+    OnMouseLeave(wParam, lParam, msg, hwnd) {
+        if this.hoveredMenu = "" && this._lastHoveredBtn = ""
+            return
+        pt := DM_POINT()
+        DllCall("GetCursorPos", "Ptr", pt.Ptr, "Void")
+        this._HoverAt(pt.x, pt.y)
+    }
+
+    /** Highlights the menu label or toolbar button at a screen position. */
+    _HoverAt(sx, sy) {
         hoveredItem := ""
         rc := DM_RECT()
         for item in this.menuItems {
@@ -7504,7 +8615,7 @@ class DarkMenuBar {
             if hoveredItem != "" {
                 for item in this.menuItems {
                     if item["name"] = hoveredItem {
-                        item["label"].Opt("Background" . Format("{:06X}", this.colors["menuBarHover"]))
+                        item["label"].SetBackColor(this.colors["menuBarHover"])
                         this.hoveredMenu := hoveredItem
                         break
                     }
@@ -7529,11 +8640,11 @@ class DarkMenuBar {
 
         if hoveredBtn != this._lastHoveredBtn {
             for btn in this.toolbarBtns {
-                btn["bg"].Opt("BackgroundTrans")
+                btn["hit"].SetBackColor(this.colors["toolbarBg"])
             }
 
             if hoveredBtn != "" {
-                hoveredBtn["bg"].Opt("Background" . Format("{:06X}", this.colors["menuBarHover"]))
+                hoveredBtn["hit"].SetBackColor(this.colors["menuBarHover"])
             }
 
             this._lastHoveredBtn := hoveredBtn
@@ -7542,7 +8653,7 @@ class DarkMenuBar {
 
     ClearHover() {
         for item in this.menuItems {
-            item["label"].Opt("BackgroundTrans")
+            item["label"].SetBackColor(this.colors["menuBarBg"])
         }
         this.hoveredMenu := ""
     }
@@ -7591,14 +8702,29 @@ class DarkMenuBar {
     }
 
     /**
-     * Palette-change hook. Rebuilds the popup brush and re-points every live
+     * Palette-change hook. Recolours the strips, labels and buttons, except
+     * the colours passed to the constructor. Rebuilds the popup brush and re-points every live
      * popup at the new handle before releasing the old one — menus hold the
      * handle by value, so the order matters.
      * @param {Map} colors - The live DarkTheme.Colors map
      */
     OnPaletteChanged(colors) {
-        if this._popupBgDefault
-            this.colors["popupBg"] := colors["Header"]
+        for name, key in this._paletteKeys
+            this.colors[name] := colors[key]
+        this.menuBar.SetBackColor(this.colors["menuBarBg"])
+        for item in this.menuItems {
+            item["label"].SetTextColor(this.colors["menuBarText"])
+            item["label"].SetBackColor(this.colors["menuBarBg"])
+        }
+        if this.layout["showToolbar"]
+            this.toolbar.SetBackColor(this.colors["toolbarBg"])
+        for line in this._toolbarLines
+            line.SetBackColor(this.colors["toolbarBorder"])
+        for btn in this.toolbarBtns {
+            btn["hit"].SetTextColor(this.colors["menuBarText"])
+            btn["hit"].SetBackColor(this.colors["toolbarBg"])
+        }
+        this.hoveredMenu := "", this._lastHoveredBtn := ""
         old := this._popupBrush
         this._popupBrush := 0
         for item in this.menuItems
@@ -7674,6 +8800,7 @@ class DarkMenuBar {
             return
         this._destroyed := true
         OnMessage(0x200, this._onMouseMove, 0)
+        OnMessage(0x02A3, this._onMouseLeave, 0)
         OnMessage(0x0106, this._onSysChar, 0)
         OnMessage(0x0104, this._onSysKeyDown, 0)
         DarkTheme.OffThemeChanged(this._onPaletteChanged)
@@ -7687,8 +8814,6 @@ class DarkMenuBar {
         for item in this.menuItems {
             if item.Has("popup")
                 DllCall("DestroyMenu", "Ptr", item["popup"], "Void")
-            if item.Has("labelHwnd")
-                DarkWindowProc.UnregisterChild(item["labelHwnd"])
             if item.Has("hitHwnd")
                 DarkWindowProc.UnregisterChild(item["hitHwnd"])
         }
@@ -7703,8 +8828,12 @@ class DarkMenuBar {
         }
     }
 
-    /** Child handler for the menu-bar label statics: Font text over a hollow
-     *  brush so the BackgroundTrans strip shows through. */
+    /** Creation options for a strip, label or button: its fill and text colour. */
+    _Colors(back, text := "") => " Background" Format("{:06X}", this.colors[back])
+        . (text = "" ? "" : " c" Format("{:06X}", this.colors[text]))
+
+    /** Child handler for the hit areas over the menu labels: a hollow brush,
+     *  so the label underneath stays visible. */
     class LabelColors {
         static OnCtlColor(hwndCtl, hdc, msg) {
             static TRANSPARENT := 1, HOLLOW_BRUSH := 5
@@ -7835,14 +8964,19 @@ class DarkGui extends Gui {
         this.Register("MonthCal", _DarkMonthCal)
         this.Register("DateTime", _DarkDateTime)
         this.Register("Hotkey", _DarkHotkey)
+        this.Register("Custom", _DarkIPAddress, "SysIPAddress32")
+        this.Register("Custom", _DarkToolbar, "ToolbarWindow32")
+        this.Register("Custom", _DarkReBar, "ReBarWindow32")
+        this.Register("Custom", _DarkRichEdit, "RICHEDIT50W")
         this._InstallPrototypes()
         this._InstallShorthands()
     }
 
     /**
-     * Registers a per-monitor DPI-change callback for this window. The window
-     * is already moved to the OS-suggested rect before the callback runs; use
-     * it to re-Scale and reposition controls (`DarkTheme.Scale(px, hwnd)`).
+     * Registers a per-monitor DPI-change callback for this window. AHK has
+     * already moved the window and rescaled its controls and fonts by then; use
+     * the callback for anything you size yourself (`DarkTheme.Scale(px, hwnd)`).
+     * To lay the window out alone, create the Gui with `-DPIResize`.
      * Fires only in per-monitor-DPI-aware processes.
      * @param {Func} callback - `callback(hwnd, newDpi, suggestedRect)`
      */
@@ -8251,9 +9385,9 @@ class DarkGui extends Gui {
     static _variantTable := 0
 
     /**
-     * Button-variant factories: name -> Call closure taking the Gui as `self`.
-     * The public, documented surface over the _DarkButton statics; this one
-     * table feeds DarkGui.Prototype, Attach and Detach.
+     * Factories for what Gui.Add has no type name for: the button variants and
+     * the comctl32 / Rich Edit controls. name -> Call closure taking the Gui as
+     * `self`; this one table feeds DarkGui.Prototype, Attach and Detach.
      * @returns {Map}
      */
     static _Variants() {
@@ -8265,6 +9399,10 @@ class DarkGui extends Gui {
         m["AddCommandLink"] := (self, options, title, description, icon := 0) => _DarkButton.AddCommand(self, options, title, description, icon)
         m["AddToggleButton"] := (self, options, text, initialState := false) => _DarkButton.AddToggle(self, options, text, initialState)
         m["AddFlatButton"] := (self, options, text) => _DarkButton.AddFlat(self, options, text)
+        m["AddIPAddress"] := (self, options := "", address := "") => _DarkIPAddress.Create(self, options, address)
+        m["AddToolbar"] := (self, options := "") => _DarkToolbar.Create(self, options)
+        m["AddReBar"] := (self, options := "") => _DarkReBar.Create(self, options)
+        m["AddRichEdit"] := (self, options := "", text := "") => _DarkRichEdit.Create(self, options, text)
         return this._variantTable := m
     }
 
